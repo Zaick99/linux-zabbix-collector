@@ -71,7 +71,7 @@ In Zabbix 8.0 li trovi nel gruppo *Services Custom*, per esempio come **Linux by
 
    `--with-journal` concede **solo al servizio di raccolta rapido** il gruppo supplementare `systemd-journal`. Valuta l'accesso ai log prima di abilitarlo. Per non concederlo, ometti il flag, rimuovi `journal` da `required` se non lo consideri obbligatorio e controlla i permessi esistenti. Se lo avevi già attivato, rimuovi anche `/etc/systemd/system/zaick-fast.service.d/journal.conf` e usa `systemctl daemon-reload`. Il primo ciclo non ha il confronto CPU con il ciclo precedente: riprova dopo due minuti. In caso di errore: `journalctl -u zaick-fast.service -u zaick-slow.service -n 40 --no-pager`.
 3. In Zabbix → **Raccolta dati → Template → Importa**, carica il [template adatto alla macchina](#scarica-il-template-yaml). Puoi importarli tutti ma **associane uno solo a ogni host**, tramite la sua interfaccia agent. Non sovrapporre il template Linux originale o altri template con chiavi identiche. Per una migrazione preserva prima i dati e prova su un host di test: scollegare e cancellare gli elementi ereditati può comportare perdita dello storico.
-4. Apri **Monitoraggio → Host → Dashboard → Zaick Linux**. Controlla l'orario degli snapshot nella pagina Manutenzione. La discovery dei filesystem è ogni 15 minuti; il calcolo dei tassi e le regole dipendenti richiedono più campioni. Una finestra da 48 ore non crea dati retroattivi. I trigger producono eventi: le azioni email/Telegram restano a carico del server.
+4. Apri **Monitoraggio → Host → Dashboard → Zaick Linux**. Nella pagina «Servizi, log e sicurezza» il riquadro Monitoraggio dice se il collector è attivo. La discovery dei filesystem è ogni 15 minuti; il calcolo dei tassi e le regole dipendenti richiedono più campioni. Una finestra da 48 ore non crea dati retroattivi. I trigger producono eventi: le azioni email/Telegram restano a carico del server.
 
 ### Modulo hardware: cosa cambia
 
@@ -142,11 +142,11 @@ Le regex `MATCHES`/`NOT_MATCHES` sono configurabili. Le interfacce temporanee, l
 
 ### Dashboard a colpo d'occhio
 
-La prima pagina («Panoramica») usa schede colorate scritte in italiano semplice, pensate per capire il problema in un secondo:
+La prima pagina («Panoramica») usa schede scritte in italiano semplice, pensate per capire il problema in un secondo:
 - **Stato della macchina**: «✔ TUTTO A POSTO» oppure l'elenco delle cose da controllare («Memoria RAM quasi piena (97%)»); accanto ci sono gli avvisi aperti in Zabbix.
 - **Valori sempre su totale**: «RAM IN USO 13,1 / 15,5 GB», «SWAP 1,1 / 8,0 GB», «/ 10,1 / 64,2 GB · 16%», con barra e colore (verde, giallo oltre 40, arancione oltre 60, rosso oltre 90, grigio = non disponibile).
 - Rete con velocità del collegamento, dischi fisici con salute e temperatura, errori nei log, container/VM, backup, RAID/Ceph e scheda tecnica.
-Le stesse schede compaiono in cima alle pagine di dettaglio. Il codice di ogni scheda è in `src/cards/*.js` ed è calcolato dal server Zabbix (preprocessing JavaScript): non servono plugin.
+I riquadri piccoli sono colorati per intero; gli elenchi hanno lo sfondo scuro e il colore solo su striscia, valore e barra. Il codice di ogni scheda è in `src/cards/*.js` ed è calcolato dal server Zabbix (preprocessing JavaScript): non servono plugin.
 
 ### Avviso «collector non installato»
 
@@ -165,13 +165,21 @@ Tutti i problemi si possono chiudere a mano. La ripetizione delle **notifiche** 
 
 Valori istantanei di utilizzo e temperatura in °C: verde fino a 40, giallo oltre 40, arancione oltre 60, rosso oltre 90. Uplink: rosso sotto 100 Mbit/s, arancione a 100, giallo oltre 100 e sotto 1000, verde da 1 Gbit/s. I widget usano soglie numeriche e il valore non arrotondato; per le linee storiche i colori identificano le serie. Stato OK/KO, copertura e salute hanno scale dedicate. Un campo vuoto, grigio o N/D **non significa OK**.
 
-Panoramica con uptime in testa; CPU e memoria; Dischi fisici; Filesystem; Rete; Inventario e GPU; Servizi systemd; Processi; Kernel e stabilità; Sicurezza; Manutenzione; Registro errori; Problemi; RAID/ZFS/Btrfs/LVM; Container; Backup. I grafici prototipo sono paginati: usa le frecce nel widget se hai più risorse dei riquadri disponibili. Le pagine opzionali restano vuote quando non esistono dati. I dettagli non riportati nei widget sono in **Ultimi dati** filtrando per `component` o `risorsa`.
+Le pagine cambiano con il tipo di macchina e mostrano solo l'essenziale:
+
+| Macchina | Pagine |
+|---|---|
+| VM | Panoramica; Dischi e cartelle di rete; Prestazioni; Servizi, log e sicurezza |
+| Bare metal | Panoramica; Dischi; VM, container e backup; Prestazioni; Servizi, log e sicurezza |
+| NAS | Panoramica; Cartelle condivise; Dischi; Prestazioni; Servizi, log e sicurezza |
+
+Tutti gli altri dati (GPU, kernel, inodi, singole interfacce…) restano raccolti e con i loro allarmi: li trovi in **Ultimi dati** filtrando per `component` o `risorsa`.
 
 ### VM, container e dati non visibili
 
 L'item **Sistema · ambiente e dati non visibili** dice che tipo di macchina è e cosa non può essere misurato dall'interno. In una VM (KVM/Proxmox) temperatura CPU, SMART, temperatura dei dischi e velocità reale dell'uplink appartengono all'host fisico: installa il collector anche sul nodo Proxmox per vederli. Le schede `virtio` non dichiarano la velocità (`-1` → *non dichiarata*, grigio); imposta `{$ZAICK.IF.BPS:"ens18"}` per calcolare la saturazione. Le schede video emulate (QEMU, VirtIO, VMware…) non sono contate come GPU.
 
-**Carico per vCPU** = load medio ÷ vCPU × 100: conta anche i processi in attesa di disco o rete, quindi può superare 100% con CPU poco usata. Per la CPU guarda **CPU · utilizzo**; se il carico è alto e l'utilizzo basso, guarda **Attesa I/O** e **Pressione I/O**. Le condivisioni NFS hanno traffico, latenza e timeout propri (pagina Dischi fisici); i filesystem NFS/SMB compaiono nella discovery dello spazio.
+**Carico per vCPU** = load medio ÷ vCPU × 100: conta anche i processi in attesa di disco o rete, quindi può superare 100% con CPU poco usata. Per la CPU guarda **CPU · utilizzo**; se il carico è alto e l'utilizzo basso, guarda **Attesa I/O** e **Pressione I/O**. Le condivisioni NFS hanno traffico, latenza e timeout propri (nella VM, pagina Dischi e cartelle di rete); i filesystem NFS/SMB compaiono nella discovery dello spazio.
 
 **Proxmox VE (nodo fisico).** Senza root il collector vede i guest in esecuzione (VM e CT, dai cgroup: CPU, RAM, rete, disco, memoria esaurita) e gli esiti dei backup vzdump dal registro attività di Proxmox (`/var/log/pve/tasks`). Con `--with-hardware` un timer root aggiunge SMART e temperatura dei dischi, LVM/LVM-thin e lo stato del cluster Ceph. Un guest spento resta visibile come *exited* per 7 giorni.
 
