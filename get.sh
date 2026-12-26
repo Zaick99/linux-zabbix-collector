@@ -12,6 +12,7 @@ usage() {
  printf '%s\n' "Uso: curl -fsSL $URL/get.sh | sudo sh -s -- [opzioni]" \
   '  (nessuna)        installa o aggiorna il collector, con lettura dei log di sistema' \
   '  --with-hardware  aggiunge SMART, temperature dischi, LVM e Ceph (solo host fisici)' \
+  '  --nas            per i NAS: contano le cartelle esportate, non i dischi dati pieni' \
   '  --no-journal     non concede al collector la lettura dei log di sistema' \
   '  --check          controlla che la raccolta funzioni' \
   '  --uninstall      rimuove il collector, conserva configurazione e dati' \
@@ -26,11 +27,12 @@ fetch() {
 
 # Tutto in una funzione: se il download si interrompe a metà, sh non esegue nulla.
 main() {
- ACTION=install; JOURNAL=--with-journal; HARDWARE=
+ ACTION=install; JOURNAL=--with-journal; HARDWARE=; NAS=
  for arg in "$@"; do
   case "$arg" in
    --help|-h) usage; exit 0;;
    --with-hardware) HARDWARE=--with-hardware;;
+   --nas) NAS=--nas;;
    --with-journal) JOURNAL=--with-journal;;
    --no-journal) JOURNAL=;;
    --check) ACTION=check;;
@@ -58,7 +60,7 @@ main() {
    DEBIAN_FRONTEND=noninteractive; export DEBIAN_FRONTEND
    ZAICK_CHECK="curl -fsSL $URL/get.sh | sudo sh -s -- --check"; export ZAICK_CHECK
    # shellcheck disable=SC2086
-   sh install.sh $JOURNAL $HARDWARE </dev/null;;
+   sh install.sh $JOURNAL $HARDWARE $NAS </dev/null;;
   check) sh check.sh </dev/null;;
   uninstall) sh uninstall.sh </dev/null;;
   purge) sh uninstall.sh --purge </dev/null;;

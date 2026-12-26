@@ -2,12 +2,13 @@ from pathlib import Path
 import unittest, re, yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+NAMES = ["zaick-linux" + r + p for r in ("", "-baremetal", "-nas") for p in ("", "-homelab")]
 
 
 class Templates(unittest.TestCase):
     def test_export(self):
         seen = set()
-        for name in ["zaick-linux", "zaick-linux-homelab"]:
+        for name in NAMES:
             p = ROOT / (name + ".yaml")
             self.assertTrue(p.exists(), str(p))
             text = p.read_text()
@@ -43,7 +44,7 @@ class Templates(unittest.TestCase):
             )
 
     def test_telemetry(self):
-        for name in ["zaick-linux", "zaick-linux-homelab"]:
+        for name in NAMES:
             t = yaml.load(
                 (ROOT / (name + ".yaml")).read_text(),
                 Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader),
@@ -71,7 +72,7 @@ class Templates(unittest.TestCase):
             )
 
     def test_dashboard(self):
-        for name in ["zaick-linux", "zaick-linux-homelab"]:
+        for name in NAMES:
             t = yaml.load(
                 (ROOT / (name + ".yaml")).read_text(),
                 Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader),
@@ -110,7 +111,11 @@ class Templates(unittest.TestCase):
             self.assertEqual(top[0]["fields"][0]["value"]["key"], "zaick.card.status")
             self.assertEqual(top[1]["type"], "problems")  # problemi aperti accanto allo stato
             keys = {f["value"]["key"] for w in pages[0]["widgets"] for f in w.get("fields", []) if f["type"] == "ITEM"}
-            self.assertLessEqual({"zaick.card." + k for k in ("cpu", "ram", "swap", "temp", "uptime", "access")}, keys)
+            self.assertLessEqual({"zaick.card." + k for k in ("cpu", "ram", "swap", "uptime", "access")}, keys)
+            role = "nas" if "-nas" in name else "baremetal" if "-baremetal" in name else "vm"
+            self.assertEqual("zaick.card.shares" in keys, role == "nas")
+            self.assertEqual("zaick.card.temp" in keys, role != "vm")
+            self.assertEqual("zaick.card.smart" in keys, role != "vm")
 
     def test_missing_and_windows(self):
         t = yaml.load(
@@ -142,7 +147,7 @@ class Templates(unittest.TestCase):
 
 
     def test_patterns_match_names(self):
-     for name in ['zaick-linux','zaick-linux-homelab']:
+     for name in NAMES:
       t=yaml.load((ROOT/(name+'.yaml')).read_text(),Loader=getattr(yaml,'CSafeLoader',yaml.SafeLoader))['zabbix_export']['templates'][0]
       names=[i['name'] for i in t['items']]+[re.sub(r'\{#[A-Z]+\}','x',p['name']) for r in t['discovery_rules'] for p in r['item_prototypes']]
       for page in t['dashboards'][0]['pages']:
@@ -197,7 +202,7 @@ class Templates(unittest.TestCase):
                       '{"epoch":%d,"backups":[{"id":"<script>","ok":0,"detail":"x"}]}' % _t.time()))
 
     def test_disk_util_uses_io_ticks_not_weighted_time(self):
-        for name in ["zaick-linux", "zaick-linux-homelab"]:
+        for name in NAMES:
             t = yaml.load((ROOT / (name + ".yaml")).read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
             protos = {p["key"]: p for r in t["zabbix_export"]["templates"][0]["discovery_rules"] for p in r.get("item_prototypes", [])}
             util = protos["vfs.dev.util[{#DEVNAME}]"]
@@ -212,7 +217,7 @@ class Templates(unittest.TestCase):
                   "Sicurezza: più account con UID 0", "SMART {#ZID}: usura elevata", "SMART {#ZID}: settori in attesa",
                   "SMART {#ZID}: settori non correggibili", "SMART {#ZID}: avviso critico", "Backup {#ZID}: troppo vecchio",
                   "Test {#ZID}: certificato in scadenza", "Aggiornamenti: di sicurezza disponibili"}
-        for name in ["zaick-linux", "zaick-linux-homelab"]:
+        for name in NAMES:
             text = (ROOT / (name + ".yaml")).read_text()
             self.assertNotRegex(text, r"\{#[A-Z]+\}-5")
             found = []
@@ -241,6 +246,65 @@ class Templates(unittest.TestCase):
                 self.assertEqual(tr.get("manual_close"), "YES", tr["name"])
                 if tr["recovery_mode"] == "RECOVERY_EXPRESSION":
                     self.assertNotEqual(tr["recovery_expression"], tr["expression"], tr["name"])
+
+    def test_space_alarms_by_role(self):
+        for name in NAMES:
+            t = yaml.load((ROOT / (name + ".yaml")).read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))["zabbix_export"]["templates"][0]
+            nas = "-nas" in name
+            macros = {m["macro"]: m["value"] for m in t["macros"]}
+            rules = {r["key"]: r for r in t["discovery_rules"]}
+            space = {x["name"]: x for p in rules["vfs.fs.get[short]"]["item_prototypes"] for x in p.get("trigger_prototypes", [])}
+            # Dischi dati del NAS senza allarme di spazio, quelli di sistema sì.
+            self.assertEqual(macros["{$ZAICK.FS.ALERT}"], "0" if nas else "1")
+            system = [m for m in macros if m.startswith("{$ZAICK.FS.ALERT:regex:")]
+            self.assertEqual(len(system), int(nas))
+            if nas:
+                rx = re.compile(re.search(r'regex:"(.+)"}$', system[0])[1])
+                for path, want in (("/", 1), ("/var", 1), ("/boot/efi", 1), ("/mnt/disk1", 0), ("/srv/nas", 0), ("/home", 0)):
+                    self.assertEqual(bool(rx.search(path)), bool(want), path)
+                import sys
+
+                sys.path.insert(0, str(ROOT / "agent"))
+                import collector
+
+                self.assertEqual(rx.pattern.replace("(", "(?:"), collector.SYSTEM_MOUNT.pattern)
+            for title in ("spazio quasi esaurito", "si riempie entro pochi giorni"):
+                self.assertIn('{$ZAICK.FS.ALERT:"{#FSNAME}"}=1', space["Filesystem {#FSNAME}: " + title]["expression"])
+            # I mount di rete hanno soglia propria e avvisano prima del 100%.
+            net = space["Mount di rete {#FSNAME}: quasi pieno"]
+            self.assertIn('{$ZAICK.FS.LOCAL:"{#FSTYPE}"}=0', net["expression"])
+            self.assertIn('{$ZAICK.FS.LOCAL:"{#FSTYPE}"}=1 or', net["recovery_expression"])
+            self.assertLess(int(macros["{$ZAICK.NFS.PUSED.MAX}"]), 100)
+            for fstype in ("nfs", "nfs4", "cifs", "smb3"):
+                self.assertEqual(macros['{$ZAICK.FS.LOCAL:"' + fstype + '"}'], "0")
+            self.assertEqual("zaick.shares.discovery" in rules, nas)
+            if nas:
+                titles = {x["name"] for p in rules["zaick.shares.discovery"]["item_prototypes"] for x in p.get("trigger_prototypes", [])}
+                self.assertEqual(titles, {"Spazio condiviso {#ZID}: " + x for x in ("quasi pieno", "in esaurimento", "si riempie entro pochi giorni", "cartella non disponibile")})
+
+    def test_nas_cards_ignore_full_data_disks(self):
+        import json, shutil, subprocess, time
+
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("node non disponibile")
+
+        def render(name, key, value):
+            t = yaml.load((ROOT / (name + ".yaml")).read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+            code = next(i for i in t["zabbix_export"]["templates"][0]["items"] if i["key"] == "zaick.card." + key)["preprocessing"][0]["parameters"][0]
+            src = "function f(value){" + code + "}\nprocess.stdout.write(f(require('fs').readFileSync(0,'utf8')));"
+            return subprocess.run([node, "-e", src], input=json.dumps(value), capture_output=True, text=True, check=True).stdout
+
+        fs = [{"fsname": "/", "fstype": "ext4", "bytes": {"total": 100, "used": 10, "free": 90}},
+              {"fsname": "/mnt/disk1", "fstype": "ext4", "bytes": {"total": 100, "used": 99, "free": 1}}]
+        self.assertNotIn("EF4444", render("zaick-linux-nas", "disks", fs))
+        self.assertIn("EF4444", render("zaick-linux", "disks", fs))
+        fast = {"epoch": int(time.time()), "shares": [{"id": "/srv/nas", "ok": 1, "folders": "/srv/nas/a, /srv/nas/b", "pused": 96.0, "used": 96, "total": 100}]}
+        html = render("zaick-linux-nas", "shares", fast)
+        self.assertIn("EF4444", html)
+        self.assertIn("/srv/nas/a, /srv/nas/b", html)
+        fast["shares"] = [{"id": "/srv/nas", "ok": 0, "folders": "/srv/nas/a", "missing": "/srv/nas/a", "pused": 1.0, "used": 1, "total": 100}]
+        self.assertIn("manca /srv/nas/a", render("zaick-linux-nas", "shares", fast))
 
 
 if __name__ == "__main__":

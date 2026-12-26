@@ -6,13 +6,13 @@ zabbix_export:
   templates:
     - uuid: c881bde8fbdb4c1d9b75c09c7ba34913
       template: zaick-linux-homelab
-      name: Linux by Zaick (HOMELAB)
-      description: Zaick Linux • Homelab. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto.
+      name: Linux by Zaick (HOMELAB · VM)
+      description: Zaick Linux • Homelab • VM. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto.
       wizard_ready: 'YES'
-      readme: Zaick Linux • Homelab. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto. Non associare insieme al template Linux originale o all’altro profilo. Le soglie di colore sono indipendenti dagli allarmi. Consultare README.md per permessi, SMART e journal.
+      readme: Zaick Linux • Homelab • VM. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto. Non associare insieme al template Linux originale o all’altro profilo. Le soglie di colore sono indipendenti dagli allarmi. Consultare README.md per permessi, SMART e journal.
       vendor:
         name: Zaick
-        version: 1.1.0
+        version: 1.3.0
       groups:
         - name: Services Custom
       items:
@@ -2605,7 +2605,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"ACCESSI FALLITI",360);if(g)return g;var d=JSON.parse(value),a=d.access;
+                  var g=GUARD(value,"ACCESSI FALLITI",360);if(g)return g;var NAS=0;var d=JSON.parse(value),a=d.access;
                   if(!a)return K('ACCESSI FALLITI','N/D','aggiorna il collector zaick-linux',null,NA,'—');
                   if(!a.ok)return K('ACCESSI FALLITI','Non leggibili',E(a.last||'log non leggibili'),null,NA,'—');
                   var n=a.day||0,h=a.hour||0,c=h>=50?R:h>=10?O:n>0?Y:G;
@@ -2653,7 +2653,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"ACCESSI FALLITI \u00b7 DETTAGLIO",360);if(g)return g;var d=JSON.parse(value),a=d.access;
+                  var g=GUARD(value,"ACCESSI FALLITI \u00b7 DETTAGLIO",360);if(g)return g;var NAS=0;var d=JSON.parse(value),a=d.access;
                   if(!a)return L('ACCESSI FALLITI',[],NA,'N/D','Il collector installato è vecchio: aggiorna zaick-linux per contare gli accessi falliti');
                   if(!a.ok)return L('ACCESSI FALLITI',[],NA,'N/D',E(a.last||'log non leggibili'));
                   var n=a.day||0,h=a.hour||0,r5=a.recent||0,c=h>=50?R:h>=10?O:n>0?Y:G;
@@ -2705,7 +2705,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"BACKUP",1500);if(g)return g;var d=JSON.parse(value),s=d.backups||[],rows=[],cs=[],i;
+                  var g=GUARD(value,"BACKUP",1500);if(g)return g;var NAS=0;var d=JSON.parse(value),s=d.backups||[],rows=[],cs=[],i;
                   for(i=0;i<s.length;i++){var x=s[i],old=!nd(x.age)&&x.age>259200,c=x.ok===0?R:old?O:G;
                   rows.push([E(x.id),x.ok===0?('FALLITO'+(x.detail?' · '+E(String(x.detail).replace(/^Ultimo backup fallito: /,'')):'')):('riuscito'+(nd(x.age)?'':' · '+AGO(x.age))),c,null]);cs.push(c);}
                   return L('BACKUP',rows,WORST(cs),null,'Nessun backup rilevato (vzdump di Proxmox o file di stato)');
@@ -2750,7 +2750,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  return value=='1'?K('MONITORAGGIO','Collector attivo','zaick-linux installato',null,G,'OK'):K('MONITORAGGIO','Collector NON installato','installa zaick-linux per avere tutti i dati',null,O,'DA FARE');
+                  var NAS=0;return value=='1'?K('MONITORAGGIO','Collector attivo','zaick-linux installato',null,G,'OK'):K('MONITORAGGIO','Collector NON installato','installa zaick-linux per avere tutti i dati',null,O,'DA FARE');
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
                 - 30m
@@ -2792,7 +2792,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var p=100-parseFloat(value);if(isNaN(p))return K('CPU IN USO','N/D','',null,NA);
+                  var NAS=0;var p=100-parseFloat(value);if(isNaN(p))return K('CPU IN USO','N/D','',null,NA);
                   p=Math.max(0,Math.min(100,p));return K('CPU IN USO',N(p,0)+'%',p>90?'processore al limite':p>60?'processore molto occupato':p>40?'processore occupato':'processore tranquillo',p);
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
@@ -2835,8 +2835,8 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var a=JSON.parse(value),rows=[],cs=[],i;var ok=/^(btrfs|ext2|ext3|ext4|xfs|zfs|f2fs|bcachefs|reiserfs|jfs|vfat|exfat|ntfs3?|fuseblk|nfs4?|cifs|smb3)$/,sk=/^\/(dev|sys|run|proc|snap)(\/|$)|\/shm$|^\/var\/lib\/(docker|kubelet|containers)\//;
-                  for(i=0;i<a.length;i++){var x=a[i],b=x.bytes||{};if(!ok.test(x.fstype)||sk.test(x.fsname)||!b.total)continue;var u=b.used,tt=b.used+b.free,p=tt?100*u/tt:null;rows.push([E(x.fsname)+' <span style="opacity:.55;font-weight:400">'+E(x.fstype)+'</span>',UT(u,tt)+' · '+N(p,0)+'%',C(p),p]);cs.push(C(p));}
+                  var NAS=0;var a=JSON.parse(value),rows=[],cs=[],i;var ok=/^(btrfs|ext2|ext3|ext4|xfs|zfs|f2fs|bcachefs|reiserfs|jfs|vfat|exfat|ntfs3?|fuseblk|nfs4?|cifs|smb3)$/,sk=/^\/(dev|sys|run|proc|snap)(\/|$)|\/shm$|^\/var\/lib\/(docker|kubelet|containers)\//;
+                  for(i=0;i<a.length;i++){var x=a[i],b=x.bytes||{};if(!ok.test(x.fstype)||sk.test(x.fsname)||!b.total)continue;var u=b.used,tt=b.used+b.free,p=tt?100*u/tt:null,free=NAS&&!/^\/(boot|boot\/efi|efi|usr|var|var\/log|tmp|opt)?$/.test(x.fsname),c=free?NA:C(p);rows.push([E(x.fsname)+' <span style="opacity:.55;font-weight:400">'+E(x.fstype)+'</span>',UT(u,tt)+' · '+N(p,0)+'%',c,p]);if(!free)cs.push(c);}
                   rows.sort(function(m,n){return n[3]-m[3];});return L('SPAZIO SU DISCO',rows.slice(0,8),WORST(cs),null,'Nessun disco rilevato');
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
@@ -2879,7 +2879,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"CONTAINER E VM",1500);if(g)return g;var d=JSON.parse(value),s=d.containers||[],rows=[],cs=[],i;
+                  var g=GUARD(value,"CONTAINER E VM",1500);if(g)return g;var NAS=0;var d=JSON.parse(value),s=d.containers||[],rows=[],cs=[],i;
                   for(i=0;i<s.length;i++){var x=s[i],run=x.state==='running',c=x.bad?R:run?C(x.cpu):NA;
                   rows.push([E(x.id),run?('acceso'+(nd(x.cpu)?'':' · CPU '+N(x.cpu,0)+'%')+(nd(x.ram)?'':' · RAM '+B(x.ram))):(x.bad?'PROBLEMA · '+E(x.state):'spento'),c,null]);if(run||x.bad)cs.push(c);}
                   return L('CONTAINER E MACCHINE VIRTUALI',rows,WORST(cs),null,'Nessun container o VM su questa macchina');
@@ -2924,7 +2924,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"ERRORI NEI LOG",360);if(g)return g;var d=JSON.parse(value),j=d.journal||{};if(!j.ok)return K('ERRORI NEI LOG','Non leggibili','reinstalla con --with-journal',null,NA,'—');
+                  var g=GUARD(value,"ERRORI NEI LOG",360);if(g)return g;var NAS=0;var d=JSON.parse(value),j=d.journal||{};if(!j.ok)return K('ERRORI NEI LOG','Non leggibili','reinstalla con --with-journal',null,NA,'—');
                   var k=['critical','oom','kernel','storage','hardware','crash','service','error','network','auth'],n=0,i;for(i=0;i<k.length;i++)n+=j[k[i]]||0;
                   if(!n)return K('ERRORI NEI LOG','Nessun errore','ultimo minuto · '+(j.total||0)+' messaggi controllati',null,G,'OK');
                   var c=(j.critical||j.oom||j.storage||j.hardware)?R:O,ls=String(j.lines||'').split('\n').slice(-3),li='';
@@ -2971,7 +2971,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var o=JSON.parse(value),cf=o.config||[],rows=[],cs=[],i;var sk=/^(lo|veth|tap|fwbr|fwpr|fwln|docker|br-|virbr|vnet|cali|flannel|cni)/;
+                  var NAS=0;var o=JSON.parse(value),cf=o.config||[],rows=[],cs=[],i;var sk=/^(lo|veth|tap|fwbr|fwpr|fwln|docker|br-|virbr|vnet|cali|flannel|cni)/;
                   for(i=0;i<cf.length;i++){var c=cf[i];if(sk.test(c.name)||c.type==='loopback')continue;var st=c.operational_state,up=st==='up'||(st==='unknown'&&Number(c.carrier)===1),sp=Number(c.speed),col,tx;
                   if(!up){col=NA;tx='scollegata';}else if(!(sp>0)||sp>=4294967295){col=NA;tx='collegata · velocità non dichiarata';}else{col=sp>=1000?G:sp>100?Y:sp==100?O:R;tx='collegata · '+(sp>=1000?N(sp/1000,sp%1000?1:0)+' Gbps':sp+' Mbps');cs.push(col);}
                   rows.push([E(c.name)+(c.type==='virtual'?' <span style="opacity:.55;font-weight:400">virtuale</span>':''),tx,col,null]);}
@@ -3017,8 +3017,8 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"RAID, ZFS E CEPH",1500);if(g)return g;var d=JSON.parse(value),s=d.pools||[],rows=[],cs=[],i;
-                  for(i=0;i<s.length;i++){var x=s[i],c=x.ok===0?R:(x.errors>0?O:(nd(x.pused)?(x.ok===1?G:NA):C(x.pused)));
+                  var g=GUARD(value,"RAID, ZFS E CEPH",1500);if(g)return g;var NAS=0;var d=JSON.parse(value),s=d.pools||[],rows=[],cs=[],i;
+                  for(i=0;i<s.length;i++){var x=s[i],c=x.ok===0?R:(x.errors>0?O:(nd(x.pused)||NAS?(x.ok===1?G:NA):C(x.pused)));
                   rows.push([E(x.id),E(x.state||'')+(nd(x.pused)?'':' · '+N(x.pused,0)+'% usato')+(x.errors?' · '+x.errors+' avvisi':''),c,nd(x.pused)?null:x.pused]);cs.push(c);}
                   return L('RAID, ZFS, CEPH E LVM',rows,WORST(cs),null,'Nessun RAID, ZFS, Ceph o LVM rilevato');
             - type: DISCARD_UNCHANGED_HEARTBEAT
@@ -3062,7 +3062,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var m={},l=value.split('\n');for(var i=0;i<l.length;i++){var a=l[i].split(/:\s+/);if(a.length==2)m[a[0]]=parseInt(a[1],10)*1024;}
+                  var NAS=0;var m={},l=value.split('\n');for(var i=0;i<l.length;i++){var a=l[i].split(/:\s+/);if(a.length==2)m[a[0]]=parseInt(a[1],10)*1024;}
                   var t=m.MemTotal,av=m.MemAvailable;if(!t||isNaN(av))return K('RAM IN USO','N/D','',null,NA);
                   var u=t-av,p=100*u/t;return K('RAM IN USO',UT(u,t),N(p,0)+'% occupata · libera '+B(av),p);
             - type: DISCARD_UNCHANGED_HEARTBEAT
@@ -3106,7 +3106,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"SERVIZI",360);if(g)return g;var d=JSON.parse(value),sv=d.services||[],sd=d.systemd||{},bad=[],i;
+                  var g=GUARD(value,"SERVIZI",360);if(g)return g;var NAS=0;var d=JSON.parse(value),sv=d.services||[],sd=d.systemd||{},bad=[],i;
                   for(i=0;i<sv.length;i++)if(sv[i].failed||sv[i].down)bad.push(sv[i].id.replace(/\.service$/,''));
                   if(nd(sd.failed)&&!sv.length)return K('SERVIZI','N/D','dati non disponibili',null,NA);
                   var nf=Math.max(bad.length,sd.failed||0);
@@ -3152,7 +3152,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"DISCHI FISICI",1500);if(g)return g;var d=JSON.parse(value),s=d.smart||[],rows=[],cs=[],i;
+                  var g=GUARD(value,"DISCHI FISICI",1500);if(g)return g;var NAS=0;var d=JSON.parse(value),s=d.smart||[],rows=[],cs=[],i;
                   for(i=0;i<s.length;i++){var x=s[i],c=x.ok===0?R:C(x.temp),tx=(x.ok===0?'GUASTO':x.ok===1?'sano':'salute N/D')+(nd(x.temp)?'':' · '+x.temp+' °C')+(nd(x.wear)?'':' · usura '+x.wear+'%');
                   rows.push([E(x.id)+' <span style="opacity:.55;font-weight:400">'+E(x.model||x.kind||'')+'</span>',tx,c,nd(x.temp)?null:x.temp]);cs.push(c);}
                   var w=WORST(cs);return L('DISCHI FISICI · SALUTE E TEMPERATURA',rows,w,null,'Nessun dato SMART: in una VM non è visibile; su un host fisico installa con --with-hardware');
@@ -3197,7 +3197,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var d=JSON.parse(value);
+                  var NAS=0;var d=JSON.parse(value);
                   if(d.missing===1)return '<div style="'+FT+'background:#'+O+';color:#fff;border-radius:14px;padding:12px 18px"><div style="font-size:26px;font-weight:800">⚠ MONITORAGGIO INCOMPLETO</div><div style="font-size:15px;font-weight:600;margin-top:2px">Il collector zaick-linux non è installato su questo host</div><div style="font-size:14px;margin-top:4px">Senza collector mancano temperatura, salute dei dischi, servizi, log e backup. Installa il pacchetto: sudo sh install.sh --with-journal</div></div>';
                   var fermo=d.epoch&&Date.now()/1000-d.epoch>360;
                   if(fermo)return '<div style="'+FT+'background:#'+NA+';color:#fff;border-radius:14px;padding:12px 18px"><div style="font-size:26px;font-weight:800">⏸ DATI FERMI</div><div style="font-size:15px;font-weight:600;margin-top:2px">Il collector non aggiorna da '+AGO(Date.now()/1000-d.epoch)+'</div><div style="font-size:14px;margin-top:4px">Controlla i timer: systemctl list-timers \'zaick-*\'</div></div>';
@@ -3251,7 +3251,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var m={},l=value.split('\n');for(var i=0;i<l.length;i++){var a=l[i].split(/:\s+/);if(a.length==2)m[a[0]]=parseInt(a[1],10)*1024;}
+                  var NAS=0;var m={},l=value.split('\n');for(var i=0;i<l.length;i++){var a=l[i].split(/:\s+/);if(a.length==2)m[a[0]]=parseInt(a[1],10)*1024;}
                   var t=m.SwapTotal,f=m.SwapFree;if(!t)return K('SWAP','Non configurata','memoria di scambio assente',null,NA,'—');
                   var u=t-f,p=100*u/t;return K('SWAP IN USO',UT(u,t),N(p,0)+'% occupata',p);
             - type: DISCARD_UNCHANGED_HEARTBEAT
@@ -3295,7 +3295,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"SCHEDA TECNICA",360);if(g)return g;var d=JSON.parse(value),t=String(d.table||'').split('\n'),rows=[],i;
+                  var g=GUARD(value,"SCHEDA TECNICA",360);if(g)return g;var NAS=0;var d=JSON.parse(value),t=String(d.table||'').split('\n'),rows=[],i;
                   for(i=0;i<t.length;i++){var a=t[i].split(/\s{2,}/);var vv=a.slice(1).join(' ');if(a[0]==='Virtualizzazione'&&vv==='none')vv='nessuna · macchina fisica';if(a.length>=2&&vv!=='')rows.push([E(a[0]),E(vv),NA,null]);}
                   return L('SCHEDA TECNICA',rows,'475569','',"dati non disponibili");
             - type: DISCARD_UNCHANGED_HEARTBEAT
@@ -3339,7 +3339,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"TEMPERATURA CPU",360);if(g)return g;var d=JSON.parse(value),t=d.cpu_temp;if(nd(t)){var env=String(d.environment||'');return K('TEMPERATURA CPU','N/D',/^(VM|Container)/.test(env)?'macchina virtuale: si legge sull\'host':'sensore non disponibile',null,NA,'—');}
+                  var g=GUARD(value,"TEMPERATURA CPU",360);if(g)return g;var NAS=0;var d=JSON.parse(value),t=d.cpu_temp;if(nd(t)){var env=String(d.environment||'');return K('TEMPERATURA CPU','N/D',/^(VM|Container)/.test(env)?'macchina virtuale: si legge sull\'host':'sensore non disponibile',null,NA,'—');}
                   return K('TEMPERATURA CPU',N(t,0)+' °C',t>90?'troppo calda!':t>60?'calda':t>40?'tiepida':'fresca',t);
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
@@ -3382,7 +3382,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var g=GUARD(value,"AGGIORNAMENTI",1500);if(g)return g;var d=JSON.parse(value),m=d.maintenance||{};if(nd(m.updates)&&!m.reboot)return K('AGGIORNAMENTI','N/D','dati non disponibili',null,NA);
+                  var g=GUARD(value,"AGGIORNAMENTI",1500);if(g)return g;var NAS=0;var d=JSON.parse(value),m=d.maintenance||{};if(nd(m.updates)&&!m.reboot)return K('AGGIORNAMENTI','N/D','dati non disponibili',null,NA);
                   var det=String(m.detail||''),why=det.indexOf('Riavvio consigliato')>=0?det.split('Riavvio consigliato · ')[1]:'';
                   if(m.reboot)return K('AGGIORNAMENTI','Da riavviare',E(why||'aggiornamenti installati in attesa di riavvio'),null,O,'RIAVVIO');
                   if(m.security)return K('AGGIORNAMENTI',m.security+' di sicurezza','da installare (totale '+m.updates+')',null,O,'DA FARE');
@@ -3429,7 +3429,7 @@ zabbix_export:
                   function GUARD(v,t,age){var d;try{d=JSON.parse(v);}catch(e){return K(t,'Dati illeggibili','il file del collector è danneggiato',null,NA,'—');}
                   if(d&&d.missing===1)return K(t,'Collector non installato','installa zaick-linux su questo host',null,O,'DA FARE');
                   if(d&&d.epoch&&Date.now()/1000-d.epoch>age)return K(t,'Dati fermi','ultimo aggiornamento '+AGO(Date.now()/1000-d.epoch),null,NA,'FERMO');return '';}
-                  var s=parseInt(value,10);if(isNaN(s))return K('ACCESO DA','N/D','',null,NA);
+                  var NAS=0;var s=parseInt(value,10);if(isNaN(s))return K('ACCESO DA','N/D','',null,NA);
                   var d=Math.floor(s/86400),h=Math.floor(s%86400/3600),mi=Math.floor(s%3600/60);
                   var big=d?(d+(d==1?' giorno ':' giorni ')+h+' h'):(h?h+' h '+mi+' min':mi+' min');
                   var b=new Date(Date.now()-s*1000);function z(x){return (x<10?'0':'')+x;}
@@ -4364,15 +4364,25 @@ zabbix_export:
                 - tag: fstype
                   value: '{#FSTYPE}'
               trigger_prototypes:
-                - uuid: dd3227715b0e48f5b6988d12cc38243b
-                  name: 'Filesystem {#FSNAME}: spazio quasi esaurito'
-                  expression: min(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>={$VFS.FS.PUSED.MAX.CRIT:"{#FSNAME}"} and count(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],700s)>=12 and lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused])-lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>600
+                - uuid: 6f700ec3473f48a0bc7a57574be80140
+                  name: 'Mount di rete {#FSNAME}: quasi pieno'
+                  expression: '{$ZAICK.NFS.ALERT:"{#FSNAME}"}=1 and {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=0 and min(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>={$ZAICK.NFS.PUSED.MAX:"{#FSNAME}"} and count(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],700s)>=12 and lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused])-lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>600'
                   priority: HIGH
                   tags:
                     - tag: scope
                       value: capacity
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: max(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],15m)<{$VFS.FS.PUSED.MAX.CRIT:"{#FSNAME}"}-5
+                  recovery_expression: '{$ZAICK.NFS.ALERT:"{#FSNAME}"}=0 or {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=1 or max(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],15m)<{$ZAICK.NFS.PUSED.MAX:"{#FSNAME}"}-5'
+                  manual_close: 'YES'
+                - uuid: dd3227715b0e48f5b6988d12cc38243b
+                  name: 'Filesystem {#FSNAME}: spazio quasi esaurito'
+                  expression: '{$ZAICK.FS.ALERT:"{#FSNAME}"}=1 and {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=1 and min(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>={$VFS.FS.PUSED.MAX.CRIT:"{#FSNAME}"} and count(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],700s)>=12 and lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused])-lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>600'
+                  priority: HIGH
+                  tags:
+                    - tag: scope
+                      value: capacity
+                  recovery_mode: RECOVERY_EXPRESSION
+                  recovery_expression: '{$ZAICK.FS.ALERT:"{#FSNAME}"}=0 or {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=0 or max(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],15m)<{$VFS.FS.PUSED.MAX.CRIT:"{#FSNAME}"}-5'
                   manual_close: 'YES'
             - uuid: 7fb6e955b37d4204a9c33541f7f5cf5c
               name: FS {#FSNAME} · spazio totale
@@ -4519,7 +4529,7 @@ zabbix_export:
               trigger_prototypes:
                 - uuid: de1b960ca53440bcb72febf949585376
                   name: 'Filesystem {#FSNAME}: si riempie entro pochi giorni'
-                  expression: '{$ZAICK.FS.FORECAST:"{#FSTYPE}"}=1 and max(/zaick-linux-homelab/zaick.fs.forecast.spazio[{#FSNAME}],#2)<{$ZAICK.FS.DAYS} and last(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused])>=50'
+                  expression: '{$ZAICK.FS.FORECAST:"{#FSTYPE}"}=1 and {$ZAICK.FS.ALERT:"{#FSNAME}"}=1 and max(/zaick-linux-homelab/zaick.fs.forecast.spazio[{#FSNAME}],#2)<{$ZAICK.FS.DAYS} and last(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused])>=50'
                   priority: AVERAGE
                   tags:
                     - tag: scope
@@ -4527,7 +4537,7 @@ zabbix_export:
                   opdata: pieno tra {{ITEM.LASTVALUE1}.fmtnum(1)} giorni · usato {{ITEM.LASTVALUE2}.fmtnum(0)}%
                   description: 'Al ritmo di crescita degli ultimi giorni il filesystem si riempie prima della soglia {$ZAICK.FS.DAYS}. Libera spazio o sposta i dati: quando è pieno i programmi che scrivono (download, database, log) si bloccano.'
                   recovery_mode: RECOVERY_EXPRESSION
-                  recovery_expression: '{$ZAICK.FS.FORECAST:"{#FSTYPE}"}=0 or min(/zaick-linux-homelab/zaick.fs.forecast.spazio[{#FSNAME}],#2)>={$ZAICK.FS.DAYS}*1.5'
+                  recovery_expression: '{$ZAICK.FS.FORECAST:"{#FSTYPE}"}=0 or {$ZAICK.FS.ALERT:"{#FSNAME}"}=0 or min(/zaick-linux-homelab/zaick.fs.forecast.spazio[{#FSNAME}],#2)>={$ZAICK.FS.DAYS}*1.5'
                   manual_close: 'YES'
             - uuid: f6dd90e23f374c09930e7533ddb1246b
               key: zaick.fs.forecast.inode[{#FSNAME}]
@@ -6831,6 +6841,8 @@ zabbix_export:
           value: linux
         - tag: profile
           value: Homelab
+        - tag: tipo
+          value: VM
       macros:
         - macro: '{$AGENT.TIMEOUT}'
           value: 10m
@@ -7051,12 +7063,92 @@ zabbix_export:
             label: ZAICK.SWAP.MAX
             description: Swap utilizzata (%)
             regex: ^(?:100(?:\.0+)?|(?:[0-9]|[1-9][0-9])(?:\.[0-9]+)?)$
+        - macro: '{$ZAICK.FS.ALERT}'
+          value: '1'
+          description: 'Allarmi di spazio per filesystem, contesto percorso: 1 attivi, 0 spenti'
+          config:
+            type: TEXT
+            priority: '24'
+            section_name: Zaick
+            label: ZAICK.FS.ALERT
+            description: 'Allarmi di spazio per filesystem, contesto percorso: 1 attivi, 0 spenti'
+            regex: ^[01]$
+        - macro: '{$ZAICK.FS.LOCAL}'
+          value: '1'
+          description: Tipo di filesystem locale (1) o di rete (0), contesto tipo
+          config:
+            type: TEXT
+            priority: '25'
+            section_name: Zaick
+            label: ZAICK.FS.LOCAL
+            description: Tipo di filesystem locale (1) o di rete (0), contesto tipo
+            regex: ^[01]$
+        - macro: '{$ZAICK.NFS.ALERT}'
+          value: '1'
+          description: 'Allarme mount di rete quasi pieno, contesto percorso: 1 attivo, 0 spento'
+          config:
+            type: TEXT
+            priority: '26'
+            section_name: Zaick
+            label: ZAICK.NFS.ALERT
+            description: 'Allarme mount di rete quasi pieno, contesto percorso: 1 attivo, 0 spento'
+            regex: ^[01]$
+        - macro: '{$ZAICK.NFS.PUSED.MAX}'
+          value: '95'
+          description: 'Mount di rete (nfs/cifs): spazio usato % oltre cui avvisare, contesto percorso'
+          config:
+            type: TEXT
+            priority: '27'
+            section_name: Zaick
+            label: ZAICK.NFS.PUSED.MAX
+            description: 'Mount di rete (nfs/cifs): spazio usato % oltre cui avvisare, contesto percorso'
+            regex: ^(?:100(?:\.0+)?|(?:[0-9]|[1-9][0-9])(?:\.[0-9]+)?)$
+        - macro: '{$ZAICK.FS.LOCAL:"nfs"}'
+          value: '0'
+          description: Condivisione di rete
+          config:
+            type: TEXT
+            priority: '28'
+            section_name: Zaick
+            label: ZAICK.FS.LOCAL:"nfs"
+            description: Condivisione di rete
+            regex: ^[01]$
+        - macro: '{$ZAICK.FS.LOCAL:"nfs4"}'
+          value: '0'
+          description: Condivisione di rete
+          config:
+            type: TEXT
+            priority: '29'
+            section_name: Zaick
+            label: ZAICK.FS.LOCAL:"nfs4"
+            description: Condivisione di rete
+            regex: ^[01]$
+        - macro: '{$ZAICK.FS.LOCAL:"cifs"}'
+          value: '0'
+          description: Condivisione di rete
+          config:
+            type: TEXT
+            priority: '30'
+            section_name: Zaick
+            label: ZAICK.FS.LOCAL:"cifs"
+            description: Condivisione di rete
+            regex: ^[01]$
+        - macro: '{$ZAICK.FS.LOCAL:"smb3"}'
+          value: '0'
+          description: Condivisione di rete
+          config:
+            type: TEXT
+            priority: '31'
+            section_name: Zaick
+            label: ZAICK.FS.LOCAL:"smb3"
+            description: Condivisione di rete
+            regex: ^[01]$
         - macro: '{$ZAICK.INODES.CRIT}'
           value: '100'
           description: Inode usati (%) CRIT
           config:
             type: TEXT
-            priority: '24'
+            priority: '32'
             section_name: Zaick
             label: ZAICK.INODES.CRIT
             description: Inode usati (%) CRIT
@@ -7066,7 +7158,7 @@ zabbix_export:
           description: Attività I/O (%) per disco
           config:
             type: TEXT
-            priority: '25'
+            priority: '33'
             section_name: Zaick
             label: ZAICK.DISK.BUSY
             description: Attività I/O (%) per disco
@@ -7076,7 +7168,7 @@ zabbix_export:
           description: Avviso se il filesystem si riempie entro questi giorni al ritmo attuale (previsione su 7 giorni)
           config:
             type: TEXT
-            priority: '26'
+            priority: '34'
             section_name: Zaick
             label: ZAICK.FS.DAYS
             description: Avviso se il filesystem si riempie entro questi giorni al ritmo attuale (previsione su 7 giorni)
@@ -7085,7 +7177,7 @@ zabbix_export:
           description: 'Avviso di riempimento previsto: 1 attivo, 0 spento. Spento sulle condivisioni di rete (nfs/cifs): lo segnala il NAS'
           config:
             type: TEXT
-            priority: '27'
+            priority: '35'
             section_name: Zaick
             label: ZAICK.FS.FORECAST
             description: 'Avviso di riempimento previsto: 1 attivo, 0 spento. Spento sulle condivisioni di rete (nfs/cifs): lo segnala il NAS'
@@ -7094,7 +7186,7 @@ zabbix_export:
           description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
           config:
             type: TEXT
-            priority: '28'
+            priority: '36'
             section_name: Zaick
             label: ZAICK.FS.FORECAST:"nfs"
             description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
@@ -7103,7 +7195,7 @@ zabbix_export:
           description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
           config:
             type: TEXT
-            priority: '29'
+            priority: '37'
             section_name: Zaick
             label: ZAICK.FS.FORECAST:"nfs4"
             description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
@@ -7112,7 +7204,7 @@ zabbix_export:
           description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
           config:
             type: TEXT
-            priority: '30'
+            priority: '38'
             section_name: Zaick
             label: ZAICK.FS.FORECAST:"cifs"
             description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
@@ -7121,7 +7213,7 @@ zabbix_export:
           description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
           config:
             type: TEXT
-            priority: '31'
+            priority: '39'
             section_name: Zaick
             label: ZAICK.FS.FORECAST:"smb3"
             description: 'Condivisione di rete: il riempimento lo segnala il NAS che la esporta'
@@ -7130,7 +7222,7 @@ zabbix_export:
           description: Velocità nominale in bit/s se assente, contesto interfaccia. 0 = N/D.
           config:
             type: TEXT
-            priority: '32'
+            priority: '40'
             section_name: Zaick
             label: ZAICK.IF.BPS
             description: Velocità nominale in bit/s se assente, contesto interfaccia. 0 = N/D.
@@ -7140,7 +7232,7 @@ zabbix_export:
           description: 'Avviso raccolta base ferma: 0 = disattivato (predefinito), 1 = attivo. Impostalo a 1 sui singoli host dove il collector è installato'
           config:
             type: TEXT
-            priority: '33'
+            priority: '41'
             section_name: Zaick
             label: ZAICK.FAST.REQUIRED
             description: 'Avviso raccolta base ferma: 0 = disattivato (predefinito), 1 = attivo. Impostalo a 1 sui singoli host dove il collector è installato'
@@ -7150,7 +7242,7 @@ zabbix_export:
           description: 'Avviso raccolta esteso ferma: 0 = disattivato (predefinito), 1 = attivo. Impostalo a 1 sui singoli host dove il collector è installato'
           config:
             type: TEXT
-            priority: '34'
+            priority: '42'
             section_name: Zaick
             label: ZAICK.SLOW.REQUIRED
             description: 'Avviso raccolta esteso ferma: 0 = disattivato (predefinito), 1 = attivo. Impostalo a 1 sui singoli host dove il collector è installato'
@@ -7160,7 +7252,7 @@ zabbix_export:
           description: Massima temperatura CPU in °C
           config:
             type: TEXT
-            priority: '35'
+            priority: '43'
             section_name: Zaick
             label: ZAICK.TEMP.CPU
             description: Massima temperatura CPU in °C
@@ -7169,7 +7261,7 @@ zabbix_export:
           description: Numero di processi zombie
           config:
             type: TEXT
-            priority: '36'
+            priority: '44'
             section_name: Zaick
             label: ZAICK.PROC.ZOMBIE
             description: Numero di processi zombie
@@ -7178,7 +7270,7 @@ zabbix_export:
           description: Numero di processi blocked
           config:
             type: TEXT
-            priority: '37'
+            priority: '45'
             section_name: Zaick
             label: ZAICK.PROC.BLOCKED
             description: Numero di processi blocked
@@ -7187,7 +7279,7 @@ zabbix_export:
           description: Tentativi di accesso falliti in 5 minuti (SSH, console, su/sudo, web Proxmox)
           config:
             type: TEXT
-            priority: '38'
+            priority: '46'
             section_name: Zaick
             label: ZAICK.AUTH.MAX
             description: Tentativi di accesso falliti in 5 minuti (SSH, console, su/sudo, web Proxmox)
@@ -7196,7 +7288,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.CORES.MATCHES'
           config:
             type: TEXT
-            priority: '39'
+            priority: '47'
             section_name: Filtri LLD
             label: ZAICK.CORES.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.CORES.MATCHES'
@@ -7205,7 +7297,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.CORES.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '40'
+            priority: '48'
             section_name: Filtri LLD
             label: ZAICK.CORES.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.CORES.NOT_MATCHES'
@@ -7214,7 +7306,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.NFS.MATCHES'
           config:
             type: TEXT
-            priority: '41'
+            priority: '49'
             section_name: Filtri LLD
             label: ZAICK.NFS.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.NFS.MATCHES'
@@ -7223,7 +7315,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.NFS.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '42'
+            priority: '50'
             section_name: Filtri LLD
             label: ZAICK.NFS.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.NFS.NOT_MATCHES'
@@ -7232,7 +7324,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.SERVICES.MATCHES'
           config:
             type: TEXT
-            priority: '43'
+            priority: '51'
             section_name: Filtri LLD
             label: ZAICK.SERVICES.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.SERVICES.MATCHES'
@@ -7241,7 +7333,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.SERVICES.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '44'
+            priority: '52'
             section_name: Filtri LLD
             label: ZAICK.SERVICES.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.SERVICES.NOT_MATCHES'
@@ -7250,7 +7342,7 @@ zabbix_export:
           description: Riavvii automatici unità
           config:
             type: TEXT
-            priority: '45'
+            priority: '53'
             section_name: Zaick
             label: ZAICK.SYSTEMD.RESTART.MAX
             description: Riavvii automatici unità
@@ -7259,7 +7351,7 @@ zabbix_export:
           description: Finestra riavvii systemd
           config:
             type: TEXT
-            priority: '46'
+            priority: '54'
             section_name: Zaick
             label: ZAICK.SYSTEMD.RESTART.PERIOD
             description: Finestra riavvii systemd
@@ -7268,7 +7360,7 @@ zabbix_export:
           description: Abilita alert unità, contesto nome unità (1/0)
           config:
             type: TEXT
-            priority: '47'
+            priority: '55'
             section_name: Zaick
             label: ZAICK.SYSTEMD.ALERT
             description: Abilita alert unità, contesto nome unità (1/0)
@@ -7278,7 +7370,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.SMART.MATCHES'
           config:
             type: TEXT
-            priority: '48'
+            priority: '56'
             section_name: Filtri LLD
             label: ZAICK.SMART.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.SMART.MATCHES'
@@ -7287,7 +7379,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.SMART.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '49'
+            priority: '57'
             section_name: Filtri LLD
             label: ZAICK.SMART.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.SMART.NOT_MATCHES'
@@ -7296,7 +7388,7 @@ zabbix_export:
           description: Temperatura HDD in °C
           config:
             type: TEXT
-            priority: '50'
+            priority: '58'
             section_name: Zaick
             label: ZAICK.HDD.TEMP
             description: Temperatura HDD in °C
@@ -7305,7 +7397,7 @@ zabbix_export:
           description: Temperatura flash in °C
           config:
             type: TEXT
-            priority: '51'
+            priority: '59'
             section_name: Zaick
             label: ZAICK.SSD.TEMP
             description: Temperatura flash in °C
@@ -7314,7 +7406,7 @@ zabbix_export:
           description: Percentuale usura SSD
           config:
             type: TEXT
-            priority: '52'
+            priority: '60'
             section_name: Zaick
             label: ZAICK.SSD.WEAR
             description: Percentuale usura SSD
@@ -7323,7 +7415,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.GPU.MATCHES'
           config:
             type: TEXT
-            priority: '53'
+            priority: '61'
             section_name: Filtri LLD
             label: ZAICK.GPU.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.GPU.MATCHES'
@@ -7332,7 +7424,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.GPU.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '54'
+            priority: '62'
             section_name: Filtri LLD
             label: ZAICK.GPU.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.GPU.NOT_MATCHES'
@@ -7341,7 +7433,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.POOLS.MATCHES'
           config:
             type: TEXT
-            priority: '55'
+            priority: '63'
             section_name: Filtri LLD
             label: ZAICK.POOLS.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.POOLS.MATCHES'
@@ -7350,7 +7442,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.POOLS.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '56'
+            priority: '64'
             section_name: Filtri LLD
             label: ZAICK.POOLS.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.POOLS.NOT_MATCHES'
@@ -7359,7 +7451,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.CONTAINERS.MATCHES'
           config:
             type: TEXT
-            priority: '57'
+            priority: '65'
             section_name: Filtri LLD
             label: ZAICK.CONTAINERS.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.CONTAINERS.MATCHES'
@@ -7368,7 +7460,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.CONTAINERS.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '58'
+            priority: '66'
             section_name: Filtri LLD
             label: ZAICK.CONTAINERS.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.CONTAINERS.NOT_MATCHES'
@@ -7377,7 +7469,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.BACKUPS.MATCHES'
           config:
             type: TEXT
-            priority: '59'
+            priority: '67'
             section_name: Filtri LLD
             label: ZAICK.BACKUPS.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.BACKUPS.MATCHES'
@@ -7386,7 +7478,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.BACKUPS.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '60'
+            priority: '68'
             section_name: Filtri LLD
             label: ZAICK.BACKUPS.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.BACKUPS.NOT_MATCHES'
@@ -7395,7 +7487,7 @@ zabbix_export:
           description: Età massima backup per ID
           config:
             type: TEXT
-            priority: '61'
+            priority: '69'
             section_name: Zaick
             label: ZAICK.BACKUP.MAX
             description: Età massima backup per ID
@@ -7404,7 +7496,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.CHECKS.MATCHES'
           config:
             type: TEXT
-            priority: '62'
+            priority: '70'
             section_name: Filtri LLD
             label: ZAICK.CHECKS.MATCHES
             description: 'Espressione regolare PCRE: ZAICK.CHECKS.MATCHES'
@@ -7413,7 +7505,7 @@ zabbix_export:
           description: 'Espressione regolare PCRE: ZAICK.CHECKS.NOT_MATCHES'
           config:
             type: TEXT
-            priority: '63'
+            priority: '71'
             section_name: Filtri LLD
             label: ZAICK.CHECKS.NOT_MATCHES
             description: 'Espressione regolare PCRE: ZAICK.CHECKS.NOT_MATCHES'
@@ -7422,7 +7514,7 @@ zabbix_export:
           description: Giorni residui TLS
           config:
             type: TEXT
-            priority: '64'
+            priority: '72'
             section_name: Zaick
             label: ZAICK.TLS.DAYS
             description: Giorni residui TLS
@@ -7431,13 +7523,13 @@ zabbix_export:
           description: 'Eventi da log e SMART: il problema resta aperto finché non passa questo tempo senza nuove occorrenze (o lo chiudi a mano)'
           config:
             type: TEXT
-            priority: '65'
+            priority: '73'
             section_name: Zaick
             label: ZAICK.EVENT.QUIET
             description: 'Eventi da log e SMART: il problema resta aperto finché non passa questo tempo senza nuove occorrenze (o lo chiudi a mano)'
       dashboards:
         - uuid: 237a81d73edc40309650e04e34b79ad9
-          name: Zaick Linux · Homelab
+          name: Zaick Linux · Homelab · VM
           pages:
             - name: 01 · Panoramica
               widgets:
@@ -7624,7 +7716,7 @@ zabbix_export:
                       name: reference
                       value: Z0005
                 - type: itemhistory
-                  name: Temperatura CPU
+                  name: Monitoraggio Zaick
                   x: '54'
                   y: '3'
                   width: '18'
@@ -7635,10 +7727,10 @@ zabbix_export:
                       name: columns.0.itemid
                       value:
                         host: zaick-linux-homelab
-                        key: zaick.card.temp
+                        key: zaick.card.collector
                     - type: STRING
                       name: columns.0.name
-                      value: Temperatura CPU
+                      value: Monitoraggio Zaick
                     - type: INTEGER
                       name: columns.0.display
                       value: '4'
@@ -7904,50 +7996,10 @@ zabbix_export:
                       name: reference
                       value: Z0012
                 - type: itemhistory
-                  name: Dischi fisici
+                  name: Errori nei log
                   x: '0'
                   y: '11'
-                  width: '36'
-                  height: '3'
-                  hide_header: 'YES'
-                  fields:
-                    - type: ITEM
-                      name: columns.0.itemid
-                      value:
-                        host: zaick-linux-homelab
-                        key: zaick.card.smart
-                    - type: STRING
-                      name: columns.0.name
-                      value: Dischi fisici
-                    - type: INTEGER
-                      name: columns.0.display
-                      value: '4'
-                    - type: INTEGER
-                      name: layout
-                      value: '1'
-                    - type: INTEGER
-                      name: show_lines
-                      value: '1'
-                    - type: INTEGER
-                      name: show_timestamp
-                      value: '0'
-                    - type: INTEGER
-                      name: show_column_header
-                      value: '0'
-                    - type: STRING
-                      name: time_period.from
-                      value: now-1h
-                    - type: STRING
-                      name: time_period.to
-                      value: now
-                    - type: STRING
-                      name: reference
-                      value: Z0013
-                - type: itemhistory
-                  name: Errori nei log
-                  x: '36'
-                  y: '11'
-                  width: '36'
+                  width: '72'
                   height: '3'
                   hide_header: 'YES'
                   fields:
@@ -7982,7 +8034,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0014
+                      value: Z0013
                 - type: itemhistory
                   name: Container e VM
                   x: '0'
@@ -8022,7 +8074,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0015
+                      value: Z0014
                 - type: itemhistory
                   name: Backup
                   x: '36'
@@ -8062,7 +8114,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0016
+                      value: Z0015
                 - type: svggraph
                   name: CPU e attesa I/O · 48 ore · 48 h
                   x: '0'
@@ -8121,7 +8173,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0017
+                      value: Z0016
                 - type: svggraph
                   name: RAM e swap · 48 ore · 48 h
                   x: '24'
@@ -8180,7 +8232,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0018
+                      value: Z0017
                 - type: svggraph
                   name: Traffico di rete · 48 ore · 48 h
                   x: '48'
@@ -8250,7 +8302,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0019
+                      value: Z0018
                 - type: itemhistory
                   name: RAID, ZFS e Ceph
                   x: '0'
@@ -8290,7 +8342,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0020
+                      value: Z0019
                 - type: itemhistory
                   name: Scheda tecnica
                   x: '36'
@@ -8330,7 +8382,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0021
+                      value: Z0020
                 - type: svggraph
                   name: Dischi · lettura e scrittura · 48 ore · 48 h
                   x: '0'
@@ -8400,7 +8452,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0022
+                      value: Z0021
                 - type: svggraph
                   name: Filesystem · spazio usato % · 48 ore · 48 h
                   x: '0'
@@ -8446,7 +8498,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0023
+                      value: Z0022
             - name: 02 · CPU e memoria
               widgets:
                 - type: itemhistory
@@ -8488,7 +8540,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0024
+                      value: Z0023
                 - type: itemhistory
                   name: RAM in uso
                   x: '18'
@@ -8528,7 +8580,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0025
+                      value: Z0024
                 - type: itemhistory
                   name: Swap in uso
                   x: '36'
@@ -8568,7 +8620,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0026
+                      value: Z0025
                 - type: itemhistory
                   name: Temperatura CPU
                   x: '54'
@@ -8608,7 +8660,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0027
+                      value: Z0026
                 - type: item
                   name: Uptime
                   x: '0'
@@ -8988,7 +9040,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0038
+                      value: Z0037
                 - type: svggraph
                   name: Carico medio · 48 h
                   x: '36'
@@ -9064,7 +9116,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0039
+                      value: Z0038
                 - type: svggraph
                   name: RAM e swap · 48 h
                   x: '0'
@@ -9123,7 +9175,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0040
+                      value: Z0039
                 - type: svggraph
                   name: Memoria per tipologia · 48 h
                   x: '36'
@@ -9216,7 +9268,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0041
+                      value: Z0040
                 - type: svggraph
                   name: Pressione (tempo perso in attesa) · 48 h
                   x: '0'
@@ -9326,7 +9378,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0042
+                      value: Z0041
                 - type: svggraph
                   name: Temperatura CPU · 48 h
                   x: '36'
@@ -9368,7 +9420,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0043
+                      value: Z0042
                 - type: honeycomb
                   name: Utilizzo per core
                   x: '0'
@@ -9423,7 +9475,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0044
+                      value: Z0043
                 - type: graphprototype
                   name: Per core · 48 h
                   x: '0'
@@ -9453,7 +9505,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0045
+                      value: Z0044
             - name: 03 · Dischi fisici
               widgets:
                 - type: itemhistory
@@ -9495,7 +9547,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0046
+                      value: Z0045
                 - type: honeycomb
                   name: Salute SMART
                   x: '0'
@@ -9532,7 +9584,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0047
+                      value: Z0046
                 - type: honeycomb
                   name: Temperatura
                   x: '24'
@@ -9587,7 +9639,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0048
+                      value: Z0047
                 - type: honeycomb
                   name: Usura SSD/NVMe
                   x: '48'
@@ -9642,7 +9694,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0049
+                      value: Z0048
                 - type: honeycomb
                   name: Occupazione per disco
                   x: '0'
@@ -9697,7 +9749,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0050
+                      value: Z0049
                 - type: graphprototype
                   name: Lettura e scrittura · 48 h
                   x: '0'
@@ -9727,7 +9779,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0051
+                      value: Z0050
                 - type: svggraph
                   name: Lettura per disco · 48 h
                   x: '0'
@@ -9773,7 +9825,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0052
+                      value: Z0051
                 - type: svggraph
                   name: Scrittura per disco · 48 h
                   x: '36'
@@ -9819,7 +9871,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0053
+                      value: Z0052
                 - type: svggraph
                   name: Occupazione % per disco · 48 h
                   x: '0'
@@ -9865,7 +9917,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0054
+                      value: Z0053
                 - type: svggraph
                   name: Latenza per disco · 48 h
                   x: '36'
@@ -9932,7 +9984,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0055
+                      value: Z0054
                 - type: graphprototype
                   name: Occupazione e coda · 48 h
                   x: '0'
@@ -9962,7 +10014,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0056
+                      value: Z0055
                 - type: graphprototype
                   name: IOPS · 48 h
                   x: '36'
@@ -9992,7 +10044,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0057
+                      value: Z0056
                 - type: svggraph
                   name: Temperatura per disco · 48 h
                   x: '0'
@@ -10038,7 +10090,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0058
+                      value: Z0057
                 - type: svggraph
                   name: Usura per disco · 48 h
                   x: '36'
@@ -10084,7 +10136,7 @@ zabbix_export:
                       value: '3'
                     - type: STRING
                       name: reference
-                      value: Z0059
+                      value: Z0058
                 - type: honeycomb
                   name: Condivisioni NFS · lettura (vuoto se assenti)
                   x: '0'
@@ -10109,7 +10161,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0060
+                      value: Z0059
                 - type: honeycomb
                   name: NFS · scrittura
                   x: '24'
@@ -10134,7 +10186,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0061
+                      value: Z0060
                 - type: honeycomb
                   name: NFS · latenza lettura
                   x: '48'
@@ -10183,7 +10235,7 @@ zabbix_export:
                       value: '200'
                     - type: STRING
                       name: reference
-                      value: Z0062
+                      value: Z0061
                 - type: graphprototype
                   name: NFS · traffico · 48 h
                   x: '0'
@@ -10213,7 +10265,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0063
+                      value: Z0062
                 - type: graphprototype
                   name: NFS · latenza · 48 h
                   x: '36'
@@ -10243,7 +10295,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0064
+                      value: Z0063
             - name: 04 · Filesystem
               widgets:
                 - type: itemhistory
@@ -10285,7 +10337,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0065
+                      value: Z0064
                 - type: honeycomb
                   name: Spazio occupato
                   x: '0'
@@ -10340,7 +10392,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0066
+                      value: Z0065
                 - type: honeycomb
                   name: Inode occupati
                   x: '36'
@@ -10395,7 +10447,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0067
+                      value: Z0066
                 - type: graphprototype
                   name: Spazio % · 48 h
                   x: '0'
@@ -10425,7 +10477,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0068
+                      value: Z0067
                 - type: graphprototype
                   name: Inode % · 48 h
                   x: '0'
@@ -10455,7 +10507,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0069
+                      value: Z0068
                 - type: honeycomb
                   name: Giorni all'esaurimento · spazio
                   x: '0'
@@ -10504,7 +10556,7 @@ zabbix_export:
                       value: '30'
                     - type: STRING
                       name: reference
-                      value: Z0070
+                      value: Z0069
                 - type: honeycomb
                   name: Giorni all'esaurimento · inode
                   x: '36'
@@ -10553,7 +10605,7 @@ zabbix_export:
                       value: '30'
                     - type: STRING
                       name: reference
-                      value: Z0071
+                      value: Z0070
                 - type: honeycomb
                   name: Crescita · 24 h
                   x: '0'
@@ -10578,7 +10630,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0072
+                      value: Z0071
                 - type: honeycomb
                   name: Crescita · 7 giorni
                   x: '24'
@@ -10603,7 +10655,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0073
+                      value: Z0072
                 - type: honeycomb
                   name: Crescita · 30 giorni
                   x: '48'
@@ -10628,7 +10680,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0074
+                      value: Z0073
                 - type: graphprototype
                   name: Ripartizione spazio · 48 h
                   x: '0'
@@ -10658,7 +10710,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0075
+                      value: Z0074
             - name: 05 · Rete
               widgets:
                 - type: itemhistory
@@ -10700,7 +10752,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0076
+                      value: Z0075
                 - type: honeycomb
                   name: Stato link
                   x: '0'
@@ -10749,7 +10801,7 @@ zabbix_export:
                       value: '6'
                     - type: STRING
                       name: reference
-                      value: Z0077
+                      value: Z0076
                 - type: honeycomb
                   name: Velocità link (grigio = non dichiarata)
                   x: '24'
@@ -10804,7 +10856,7 @@ zabbix_export:
                       value: '1000000000'
                     - type: STRING
                       name: reference
-                      value: Z0078
+                      value: Z0077
                 - type: honeycomb
                   name: Saturazione banda
                   x: '48'
@@ -10859,7 +10911,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0079
+                      value: Z0078
                 - type: honeycomb
                   name: Ricevuti
                   x: '0'
@@ -10884,7 +10936,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0080
+                      value: Z0079
                 - type: honeycomb
                   name: Inviati
                   x: '36'
@@ -10909,7 +10961,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0081
+                      value: Z0080
                 - type: graphprototype
                   name: Traffico, errori e scarti · 48 h
                   x: '0'
@@ -10939,7 +10991,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0082
+                      value: Z0081
                 - type: graphprototype
                   name: Saturazione per interfaccia · 48 h
                   x: '0'
@@ -10969,7 +11021,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0083
+                      value: Z0082
                 - type: item
                   name: Default route
                   x: '0'
@@ -11195,7 +11247,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0090
+                      value: Z0089
                 - type: honeycomb
                   name: Test configurati (vuoto se nessuno)
                   x: '36'
@@ -11232,7 +11284,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0091
+                      value: Z0090
                 - type: graphprototype
                   name: Test · latenza e jitter · 48 h
                   x: '0'
@@ -11262,7 +11314,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0092
+                      value: Z0091
             - name: 06 · Inventario e GPU
               widgets:
                 - type: itemhistory
@@ -11304,7 +11356,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0093
+                      value: Z0092
                 - type: item
                   name: Uptime
                   x: '0'
@@ -11415,7 +11467,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0098
+                      value: Z0097
                 - type: itemhistory
                   name: Kernel
                   x: '40'
@@ -11454,7 +11506,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0099
+                      value: Z0098
                 - type: itemhistory
                   name: Indirizzi IP
                   x: '40'
@@ -11493,7 +11545,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0100
+                      value: Z0099
                 - type: itemhistory
                   name: Ambiente e dati non visibili
                   x: '40'
@@ -11532,7 +11584,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0101
+                      value: Z0100
                 - type: item
                   name: Socket
                   x: '0'
@@ -11713,7 +11765,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0109
+                      value: Z0108
                 - type: honeycomb
                   name: VRAM usata
                   x: '24'
@@ -11768,7 +11820,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0110
+                      value: Z0109
                 - type: honeycomb
                   name: Temperatura GPU
                   x: '48'
@@ -11823,7 +11875,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0111
+                      value: Z0110
                 - type: graphprototype
                   name: Utilizzo GPU e memoria · 48 h
                   x: '0'
@@ -11853,7 +11905,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0112
+                      value: Z0111
             - name: 07 · Servizi systemd
               widgets:
                 - type: itemhistory
@@ -11895,7 +11947,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0113
+                      value: Z0112
                 - type: item
                   name: Stato systemd
                   x: '0'
@@ -12028,7 +12080,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0118
+                      value: Z0117
                 - type: honeycomb
                   name: Servizi obbligatori fermi
                   x: '36'
@@ -12065,7 +12117,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0119
+                      value: Z0118
                 - type: honeycomb
                   name: CPU per servizio
                   x: '0'
@@ -12120,7 +12172,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0120
+                      value: Z0119
                 - type: honeycomb
                   name: RAM per servizio
                   x: '36'
@@ -12145,7 +12197,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0121
+                      value: Z0120
                 - type: graphprototype
                   name: CPU per servizio · 48 h
                   x: '0'
@@ -12175,7 +12227,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0122
+                      value: Z0121
                 - type: graphprototype
                   name: RAM per servizio · 48 h
                   x: '0'
@@ -12205,7 +12257,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0123
+                      value: Z0122
                 - type: svggraph
                   name: Guasti e riavvii · 48 h
                   x: '0'
@@ -12281,7 +12333,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0124
+                      value: Z0123
             - name: 08 · Processi
               widgets:
                 - type: item
@@ -12430,7 +12482,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0131
+                      value: Z0130
                 - type: itemhistory
                   name: Top 10 per RAM
                   x: '36'
@@ -12469,7 +12521,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0132
+                      value: Z0131
                 - type: itemhistory
                   name: Top 10 per thread
                   x: '0'
@@ -12508,7 +12560,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0133
+                      value: Z0132
                 - type: itemhistory
                   name: Top 10 per lettura disco
                   x: '36'
@@ -12547,7 +12599,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0134
+                      value: Z0133
                 - type: itemhistory
                   name: Top 10 per scrittura disco
                   x: '0'
@@ -12586,7 +12638,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0135
+                      value: Z0134
                 - type: svggraph
                   name: Zombie e bloccati · 48 h
                   x: '36'
@@ -12645,7 +12697,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0136
+                      value: Z0135
                 - type: svggraph
                   name: Processi e thread · 48 h
                   x: '0'
@@ -12704,7 +12756,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0137
+                      value: Z0136
                 - type: svggraph
                   name: Processi creati al secondo · 48 h
                   x: '36'
@@ -12746,7 +12798,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0138
+                      value: Z0137
             - name: 09 · Kernel e stabilità
               widgets:
                 - type: item
@@ -13068,7 +13120,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0146
+                      value: Z0145
                 - type: svggraph
                   name: Interrupt e cambi di contesto · 48 h
                   x: '36'
@@ -13127,7 +13179,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0147
+                      value: Z0146
                 - type: svggraph
                   name: Pressione I/O totale · 48 h
                   x: '0'
@@ -13203,7 +13255,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0148
+                      value: Z0147
                 - type: svggraph
                   name: Pressione RAM totale · 48 h
                   x: '36'
@@ -13279,7 +13331,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0149
+                      value: Z0148
                 - type: itemhistory
                   name: Registro eventi
                   x: '0'
@@ -13318,7 +13370,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0150
+                      value: Z0149
             - name: 10 · Sicurezza
               widgets:
                 - type: itemhistory
@@ -13360,7 +13412,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0151
+                      value: Z0150
                 - type: item
                   name: Account UID 0
                   x: '0'
@@ -13483,7 +13535,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0156
+                      value: Z0155
                 - type: itemhistory
                   name: Dettagli sicurezza
                   x: '36'
@@ -13522,7 +13574,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0157
+                      value: Z0156
                 - type: svggraph
                   name: Accessi falliti · per ora e negli ultimi 5 minuti · 48 h
                   x: '0'
@@ -13581,7 +13633,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0158
+                      value: Z0157
                 - type: itemhistory
                   name: Impronta /etc/passwd
                   x: '36'
@@ -13620,7 +13672,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0159
+                      value: Z0158
                 - type: problems
                   name: Problemi aperti
                   x: '0'
@@ -13639,7 +13691,7 @@ zabbix_export:
                       value: '10'
                     - type: STRING
                       name: reference
-                      value: Z0160
+                      value: Z0159
             - name: 11 · Manutenzione
               widgets:
                 - type: itemhistory
@@ -13681,7 +13733,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0161
+                      value: Z0160
                 - type: itemhistory
                   name: Monitoraggio Zaick
                   x: '36'
@@ -13721,7 +13773,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0162
+                      value: Z0161
                 - type: item
                   name: Aggiornamenti
                   x: '0'
@@ -13844,7 +13896,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0167
+                      value: Z0166
                 - type: itemhistory
                   name: Kernel più recente installato
                   x: '36'
@@ -13883,7 +13935,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0168
+                      value: Z0167
                 - type: item
                   name: Ultima raccolta base
                   x: '0'
@@ -14026,7 +14078,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0173
+                      value: Z0172
                 - type: itemhistory
                   name: Diagnosi · storico
                   x: '0'
@@ -14065,7 +14117,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0174
+                      value: Z0173
             - name: 12 · Registro errori
               widgets:
                 - type: itemhistory
@@ -14107,7 +14159,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0175
+                      value: Z0174
                 - type: item
                   name: Lettura log
                   x: '0'
@@ -14314,7 +14366,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0182
+                      value: Z0181
                 - type: itemhistory
                   name: Errori rilevati · ultimi 30 giorni (vuoto = nessun errore)
                   x: '0'
@@ -14353,7 +14405,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0183
+                      value: Z0182
                 - type: svggraph
                   name: Sistema e applicazioni · 48 h
                   x: '0'
@@ -14480,7 +14532,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0184
+                      value: Z0183
                 - type: svggraph
                   name: Rete, accessi e dischi · 48 h
                   x: '36'
@@ -14573,7 +14625,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0185
+                      value: Z0184
             - name: 13 · Problemi
               widgets:
                 - type: problems
@@ -14594,7 +14646,7 @@ zabbix_export:
                       value: '10'
                     - type: STRING
                       name: reference
-                      value: Z0186
+                      value: Z0185
                 - type: problems
                   name: Cronologia eventi
                   x: '0'
@@ -14619,7 +14671,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0187
+                      value: Z0186
                 - type: toptriggers
                   name: Problemi più frequenti
                   x: '0'
@@ -14629,7 +14681,7 @@ zabbix_export:
                   fields:
                     - type: STRING
                       name: reference
-                      value: Z0188
+                      value: Z0187
             - name: 14 · RAID, ZFS, Ceph e LVM
               widgets:
                 - type: itemhistory
@@ -14671,7 +14723,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0189
+                      value: Z0188
                 - type: honeycomb
                   name: Salute (ZFS, RAID, Btrfs senza root · LVM e Ceph con --with-hardware)
                   x: '0'
@@ -14708,7 +14760,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0190
+                      value: Z0189
                 - type: honeycomb
                   name: Errori o avvisi
                   x: '36'
@@ -14745,7 +14797,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0191
+                      value: Z0190
                 - type: honeycomb
                   name: Spazio usato
                   x: '0'
@@ -14800,7 +14852,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0192
+                      value: Z0191
                 - type: honeycomb
                   name: Metadati
                   x: '36'
@@ -14855,7 +14907,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0193
+                      value: Z0192
                 - type: honeycomb
                   name: Avanzamento scrub/ricostruzione
                   x: '0'
@@ -14880,7 +14932,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0194
+                      value: Z0193
                 - type: graphprototype
                   name: Spazio e metadati · 48 h
                   x: '0'
@@ -14910,7 +14962,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0195
+                      value: Z0194
             - name: 15 · Container e VM
               widgets:
                 - type: itemhistory
@@ -14952,7 +15004,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0196
+                      value: Z0195
                 - type: honeycomb
                   name: Stato anomalo (Docker e guest Proxmox in esecuzione)
                   x: '0'
@@ -14989,7 +15041,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0197
+                      value: Z0196
                 - type: honeycomb
                   name: Memoria esaurita
                   x: '36'
@@ -15026,7 +15078,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0198
+                      value: Z0197
                 - type: honeycomb
                   name: CPU (% dell'host)
                   x: '0'
@@ -15081,7 +15133,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0199
+                      value: Z0198
                 - type: honeycomb
                   name: RAM % del limite
                   x: '36'
@@ -15136,7 +15188,7 @@ zabbix_export:
                       value: '90.000001'
                     - type: STRING
                       name: reference
-                      value: Z0200
+                      value: Z0199
                 - type: graphprototype
                   name: CPU · 48 h
                   x: '0'
@@ -15166,7 +15218,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0201
+                      value: Z0200
                 - type: graphprototype
                   name: RAM · 48 h
                   x: '0'
@@ -15196,7 +15248,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0202
+                      value: Z0201
                 - type: honeycomb
                   name: Rete · ricevuti
                   x: '0'
@@ -15221,7 +15273,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0203
+                      value: Z0202
                 - type: honeycomb
                   name: Rete · inviati
                   x: '36'
@@ -15246,7 +15298,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0204
+                      value: Z0203
                 - type: honeycomb
                   name: Disco · lettura
                   x: '0'
@@ -15271,7 +15323,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0205
+                      value: Z0204
                 - type: honeycomb
                   name: Disco · scrittura
                   x: '36'
@@ -15296,7 +15348,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0206
+                      value: Z0205
             - name: 16 · Backup
               widgets:
                 - type: itemhistory
@@ -15338,7 +15390,7 @@ zabbix_export:
                       value: now
                     - type: STRING
                       name: reference
-                      value: Z0207
+                      value: Z0206
                 - type: honeycomb
                   name: Esito (backup vzdump di Proxmox o file di stato)
                   x: '0'
@@ -15375,7 +15427,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0208
+                      value: Z0207
                 - type: honeycomb
                   name: Età ultimo successo
                   x: '36'
@@ -15400,7 +15452,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0209
+                      value: Z0208
                 - type: honeycomb
                   name: Dimensione
                   x: '0'
@@ -15425,7 +15477,7 @@ zabbix_export:
                       value: '0'
                     - type: STRING
                       name: reference
-                      value: Z0210
+                      value: Z0209
                 - type: honeycomb
                   name: Errori consecutivi
                   x: '36'
@@ -15462,7 +15514,7 @@ zabbix_export:
                       value: '1'
                     - type: STRING
                       name: reference
-                      value: Z0211
+                      value: Z0210
                 - type: graphprototype
                   name: Durata · 48 h
                   x: '0'
@@ -15492,7 +15544,7 @@ zabbix_export:
                       value: '2'
                     - type: STRING
                       name: reference
-                      value: Z0212
+                      value: Z0211
       valuemaps:
         - uuid: d09cd6854f524b80b41c66e53b4e9d14
           name: ifOperStatus

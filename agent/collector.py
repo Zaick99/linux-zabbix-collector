@@ -187,8 +187,16 @@ def basics(config, base):
                 ro = 1
         except OSError:
             continue
+    if config.get("role") == "nas":
+        # Sul NAS i dischi dati possono riempirsi: contano quelli di sistema e le cartelle esportate.
+        mounts = {k: v for k, v in mounts.items() if SYSTEM_MOUNT.match(k)}
+        d["role"] = "nas"
     if mounts:
         d.update(fs=max(mounts.values()), readonly=ro)
+    extra = config.get("shares", [])
+    exported = shares(extra if isinstance(extra, list) else [])
+    if exported:
+        d["shares"] = exported
     d["missing_mounts"] = (
         ", ".join(k for k in config.get("mounts", []) if not os.path.ismount(k)) or "—"
     )
@@ -253,6 +261,95 @@ def basics(config, base):
     return d
 
 
+# Stesso elenco di {$ZAICK.FS.ALERT} nel template NAS (src/build.py).
+SYSTEM_MOUNT = re.compile(r"^/(?:boot|boot/efi|efi|usr|var|var/log|tmp|opt)?$")
+
+
+def unescape(path):
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), path)
+
+
+def export_paths(etab, files):
+    """Cartelle esportate via NFS: etab (export attivi), altrimenti /etc/exports e exports.d."""
+    out = []
+    for raw in [etab] if etab.strip() else files:
+        for line in raw.replace("\\\n", " ").splitlines():
+            m = re.match(r'^\s*(?:"(/[^"]*)"|(/\S*))', line)
+            if m:
+                path = unescape(m[1] or m[2])
+                path = path.rstrip("/") or "/"
+                if path not in out:
+                    out.append(path)
+    return out
+
+
+def usage(path):
+    v = os.statvfs(path)
+    used = v.f_blocks - v.f_bfree
+    total = used + v.f_bavail
+    if total <= 0:
+        return {}
+    return {
+        "pused": round(100 * used / total, 3),
+        "used": used * v.f_frsize,
+        "total": total * v.f_frsize,
+    }
+
+
+def shares(extra=()):
+    """Spazio dietro le cartelle esportate: una voce per filesystem, non per cartella.
+
+    Più cartelle sullo stesso disco o pool (es. mergerfs) si riempiono insieme: un solo allarme.
+    Una cartella con quota propria ha una dimensione diversa dal suo filesystem e resta a sé.
+    """
+    files = [text("/etc/exports")]
+    files += [text(p) for p in sorted(Path("/etc/exports.d").glob("*.exports"))]
+    paths = export_paths(text("/var/lib/nfs/etab"), files)
+    paths += [
+        p for p in extra if isinstance(p, str) and p.startswith("/") and p not in paths
+    ]
+    table = {}
+    for line in text("/proc/self/mounts").splitlines():
+        parts = line.split()
+        if len(parts) >= 3:
+            table[unescape(parts[1])] = parts[2]
+    rows = {}
+    for path in paths:
+        mount = max(
+            (m for m in table if m == "/" or path == m or path.startswith(m + "/")),
+            key=len,
+            default="/",
+        )
+        # Riesportazione di un altro server: statvfs può bloccarsi se quel server non risponde.
+        if re.match(r"^(nfs|cifs|smb)", table.get(mount, "")):
+            continue
+        try:
+            whole = usage(mount)
+        except OSError:
+            whole = {}
+        ok = 1
+        try:
+            space = usage(path)
+        except PermissionError:
+            space = whole  # zabbix non può attraversare la cartella: vale il filesystem
+        except OSError:
+            space, ok = whole, 0
+        key = path if whole and space.get("total") != whole.get("total") else mount
+        row = rows.setdefault(key, {"id": key, "ok": 1, "folders": [], **space})
+        row["folders"].append(path)
+        if not ok:
+            row["ok"] = 0
+            row.setdefault("missing", []).append(path)
+    return [
+        {
+            **row,
+            "folders": ", ".join(row["folders"])[:1000],
+            **({"missing": ", ".join(row["missing"])[:1000]} if "missing" in row else {}),
+        }
+        for row in rows.values()
+    ]
+
+
 def nfs_counters(raw):
     """Contatori cumulativi per mount NFS da /proc/self/mountstats (leggibile senza root)."""
     out = {}
@@ -300,6 +397,8 @@ _PLAIN = [
     (r"^RAM (\d+)%$", "Memoria RAM quasi piena ({0}%)"),
     (r"^CPU (\d+)%$", "Processore al limite ({0}%)"),
     (r"^filesystem più pieno (\d+)%$", "Disco quasi pieno ({0}%)"),
+    (r"^cartella NFS (.+) non disponibile$", "Cartella condivisa {0} non disponibile"),
+    (r"^spazio condiviso (.+) (\d+)%$", "Spazio condiviso {0} quasi pieno ({1}%)"),
     (
         r"^pressione I/O totale (\d+)%$",
         "Sistema bloccato in attesa di disco o rete ({0}% del tempo)",
@@ -448,6 +547,9 @@ def health(f, s, required):
     ):
         if f.get(k, "—") != "—":
             storage.append((0, label + ": " + f[k]))
+    for x in f.get("shares", []):
+        if not x.get("ok"):
+            storage.append((0, f"cartella NFS {x.get('missing', x['id'])} non disponibile"))
     for x in f.get("nfs", []):
         if x.get("timeouts"):
             storage.append(
@@ -468,6 +570,10 @@ def health(f, s, required):
     ):
         stop = True
         notes.append("storage critico")
+    if f.get("role") == "nas":
+        storage += [
+            band(x.get("pused"), f"spazio condiviso {x['id']}") for x in f.get("shares", [])
+        ]
     rate("storage", 20, storage)
     kernel = None
     if j.get("ok"):

@@ -21,8 +21,12 @@ Dump.add_representer(
         "tag:yaml.org,2002:str", s, style="|" if "\n" in s else None
     ),
 )
-for home in (False, True):
-    host = "zaick-linux" + ("-homelab" if home else "")
+# Le VM tengono i nomi tecnici originali: chi reimporta aggiorna il template esistente senza perdere lo storico.
+ROLES = {"vm": ("", "VM"), "baremetal": ("-baremetal", "Bare metal"), "nas": ("-nas", "NAS")}
+for role, home in [(r, h) for r in ROLES for h in (False, True)]:
+    suffix, kind_name = ROLES[role]
+    nas, vm = role == "nas", role == "vm"
+    host = "zaick-linux" + suffix + ("-homelab" if home else "")
     profile = "Homelab" if home else "Enterprise"
     e = yaml.safe_load(source.replace("Linux by Zabbix agent", host))["zabbix_export"]
     t = e["templates"][0]
@@ -45,18 +49,19 @@ for home in (False, True):
     renew(t)
     renew(e["graphs"])
     renew(e["triggers"])
-    t["vendor"] = {"name": "Zaick", "version": "1.1.0"}
-    t["name"] = "Linux by Zaick (" + profile.upper() + ")"
+    t["vendor"] = {"name": "Zaick", "version": "1.3.0"}
+    t["name"] = "Linux by Zaick (" + profile.upper() + " · " + kind_name + ")"
     e["template_groups"] = [{"uuid": "ca5770d198df4eb4a838b4c5a039b80f", "name": "Services Custom"}]
     t["groups"] = [{"name": "Services Custom"}]
     t["description"] = (
-        f"Zaick Linux • {profile}. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto."
+        f"Zaick Linux • {profile} • {kind_name}. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto."
     )
     t["readme"] = (
         t["description"]
         + " Non associare insieme al template Linux originale o all’altro profilo. Le soglie di colore sono indipendenti dagli allarmi. Consultare README.md per permessi, SMART e journal."
     )
     t["tags"].append(dict(tag="profile", value=profile))
+    t["tags"].append(dict(tag="tipo", value=kind_name))
     I = t["items"]
     R = t["discovery_rules"]
     net, dev, fs = R
@@ -386,6 +391,23 @@ for home in (False, True):
         [jp("$.inodes.pused")],
         rule=fs,
     )
+    # Spazio locale: su VM e bare metal tutti i filesystem locali; sul NAS solo quelli di sistema,
+    # perché i dischi dati possono riempirsi (contano le cartelle esportate, regola "shares").
+    # Condivisioni di rete: soglia propria, avviso prima che il mount si riempia.
+    mac("ZAICK.FS.ALERT", 0 if nas else 1, 0 if nas else 1,
+        "Allarmi di spazio per filesystem, contesto percorso: 1 attivi, 0 spenti", pat="^[01]$")
+    if nas:
+        mac('ZAICK.FS.ALERT:regex:"^/(boot|boot/efi|efi|usr|var|var/log|tmp|opt)?$"', 1, 1,
+            "Filesystem di sistema del NAS: allarmi di spazio sempre attivi", pat="^[01]$")
+    mac("ZAICK.FS.LOCAL", 1, 1, "Tipo di filesystem locale (1) o di rete (0), contesto tipo", pat="^[01]$")
+    mac("ZAICK.NFS.ALERT", 1, 1, "Allarme mount di rete quasi pieno, contesto percorso: 1 attivo, 0 spento", pat="^[01]$")
+    mac("ZAICK.NFS.PUSED.MAX", 90, 95, "Mount di rete (nfs/cifs): spazio usato % oltre cui avvisare, contesto percorso", pat=pct)
+    for fstype in ("nfs", "nfs4", "cifs", "smb3"):
+        mac('ZAICK.FS.LOCAL:"' + fstype + '"', 0, 0, "Condivisione di rete", pat="^[01]$")
+    local = f'{ctx("ZAICK.FS.ALERT", "FSNAME")}=1 and {ctx("ZAICK.FS.LOCAL", "FSTYPE")}=1 and '
+    trig(fi[pused], "FS {#FSNAME}: mount di rete quasi pieno",
+         f'{ctx("ZAICK.NFS.ALERT", "FSNAME")}=1 and {ctx("ZAICK.FS.LOCAL", "FSTYPE")}=0 and ' + sat(pused, ctx("ZAICK.NFS.PUSED.MAX", "FSNAME")),
+         "HIGH", "capacity", True)
     for k, prefix, label in [
         (inodes, "ZAICK.INODES", "inode"),
         (pused, "VFS.FS.PUSED.MAX", "spazio"),
@@ -396,7 +418,7 @@ for home in (False, True):
         cr = trig(
             fi[k],
             "FS {#FSNAME}: " + label + " esaurimento critico",
-            sat(k, ctx(prefix + ".CRIT", "FSNAME")),
+            (local if k == pused else "") + sat(k, ctx(prefix + ".CRIT", "FSNAME")),
             "HIGH",
             "capacity",
             True,
@@ -405,7 +427,7 @@ for home in (False, True):
             trig(
                 fi[k],
                 "FS {#FSNAME}: " + label + " in esaurimento",
-                sat(k, ctx(prefix + ".WARN", "FSNAME")),
+                (local if k == pused else "") + sat(k, ctx(prefix + ".WARN", "FSNAME")),
                 "WARNING",
                 "capacity",
                 True,
@@ -451,7 +473,7 @@ for home in (False, True):
             for fstype in ("nfs", "nfs4", "cifs", "smb3"):
                 mac('ZAICK.FS.FORECAST:"' + fstype + '"', 0, 0, "Condivisione di rete: il riempimento lo segnala il NAS che la esporta")
             ft = trig(fc, "FS {#FSNAME}: si riempie entro pochi giorni",
-                      f'{ctx("ZAICK.FS.FORECAST", "FSTYPE")}=1 and max({ptr(fk)},#2)<{days} and last({ptr(pused)})>=50',
+                      f'{ctx("ZAICK.FS.FORECAST", "FSTYPE")}=1 and {ctx("ZAICK.FS.ALERT", "FSNAME")}=1 and max({ptr(fk)},#2)<{days} and last({ptr(pused)})>=50',
                       "AVERAGE", "capacity", True)
             ft["opdata"] = "pieno tra {{ITEM.LASTVALUE1}.fmtnum(1)} giorni · usato {{ITEM.LASTVALUE2}.fmtnum(0)}%"
             ft["description"] = ("Al ritmo di crescita degli ultimi giorni il filesystem si riempie prima della soglia {$ZAICK.FS.DAYS}. "
@@ -647,6 +669,20 @@ for home in (False, True):
         for suffix,keys,percent in graphs:graph(n+' {#ZID} · '+suffix,[key(x) for x in keys.split()],rule,percent)
     ll('cores','Core','util:%',fast,[('CPU','util',True)])
     ll('nfs','NFS','server:s read:Bps write:Bps read_ms:ms write_ms:ms timeouts',fast,[('Traffico','read write',False),('Latenza','read_ms write_ms',False)])
+    if nas:
+        rule,kk=discovery('shares','Condivisa','folders:t missing:t ok:ok pused:% used:B total:B',fast)
+        sp={x['key']:x for x in rule['item_prototypes']};pk=kk('pused');sp[pk]['history']='35d'
+        # Dati dal collector (un minuto, letti a passi di 30 s): finestra a tempo, non a numero esatto di campioni.
+        hold=lambda m:f'min({ptr(pk)},{"10m" if home else "5m"})>={m} and count({ptr(pk)},{"10m" if home else "5m"})>={8 if home else 4}'
+        crit=trig(sp[pk],'Condivisa {#ZID}: spazio quasi esaurito',hold(ctx('ZAICK.SHARE.PUSED.CRIT','ZID')),'HIGH','capacity',True)
+        trig(sp[pk],'Condivisa {#ZID}: spazio in esaurimento',hold(ctx('ZAICK.SHARE.PUSED.WARN','ZID')),'WARNING','capacity',True,crit)
+        mac('ZAICK.SHARE.PUSED.WARN',80,90,'Spazio dietro le cartelle esportate: preavviso (%), contesto percorso',pat=pct);mac('ZAICK.SHARE.PUSED.CRIT',90,95,'Spazio dietro le cartelle esportate: critico (%), contesto percorso',pat=pct)
+        fk=kk('forecast');fc=item(fk,'Condivisa {#ZID} · forecast','forecast','!d','FLOAT',calc=f'timeleft(//{pk},7d,100)/86400',pre=[js('var n=Number(value); return (n<0||n>36500) ? 36500 : n;')],rule=rule,delay='1h',vm='Zaick previsione')
+        mac('ZAICK.SHARE.FORECAST',1,1,'Avviso di riempimento previsto delle cartelle esportate, contesto percorso: 1 attivo, 0 spento',pat='^[01]$')
+        ft=trig(fc,'Condivisa {#ZID}: si riempie entro pochi giorni',f'{ctx("ZAICK.SHARE.FORECAST","ZID")}=1 and max({ptr(fk)},#2)<{{$ZAICK.FS.DAYS}} and last({ptr(pk)})>=50','AVERAGE','capacity',True)
+        ft['opdata']='pieno tra {{ITEM.LASTVALUE1}.fmtnum(1)} giorni · usato {{ITEM.LASTVALUE2}.fmtnum(0)}%'
+        ft['description']='Al ritmo degli ultimi giorni lo spazio dietro le cartelle NFS finisce prima della soglia {$ZAICK.FS.DAYS}: le macchine che le montano non potranno più scrivere.'
+        graph('Condivisa {#ZID} · Spazio',[pk],rule,True)
     ll('services','Unità','active:s sub:s enabled:s restarts ram:B cpu:% failed:bad stuck:bad down:bad critical',fast,[('CPU','cpu',False),('RAM','ram',False)])
     ll('smart','SMART','model:s kind:s ok:ok temp:°C hours:h wear:% reallocated pending uncorrectable crc media_errors spare:% critical unsafe powercycles',slow,[('Temperatura','temp',False),('Usura','wear',True)])
     ll('gpu','GPU','model:s temp:°C util:% vram:B used:B pused:%',slow,[('GPU e VRAM','util pused',True)])
@@ -679,6 +715,9 @@ for home in (False, True):
                    'fast': 'vfs.file.contents[/var/lib/zaick-linux/fast.json,UTF-8]', 'slow': 'vfs.file.contents[/var/lib/zaick-linux/slow.json,UTF-8]'}
     GUARD = {'fast': 360, 'slow': 1500}
     for name, (src, label, code) in CARDS.items():
+        if name == 'shares' and not nas:
+            continue
+        code = f"var NAS={int(nas)};" + code
         if src in GUARD and name != 'status':
             code = f"var g=GUARD(value,{json.dumps(label.upper())},{GUARD[src]});if(g)return g;" + code
         item('zaick.card.' + name, 'Scheda · ' + label, 'dashboard', '', 'TEXT', CARD_MASTER.get(src, src),
@@ -693,7 +732,7 @@ for home in (False, True):
         item('zaick.max.'+short,'Picco corrente · '+short,'overview','%','FLOAT',calc='max(last_foreach(//'+key+',5m))',vm='Zaick disponibilità')
     G,Y,O,RD,NA='22C55E','EAB308','F97316','EF4444','94A3B8'
     scale=[(-1,NA),(0,G),(40.000001,Y),(60.000001,O),(90.000001,RD)];inv=[(-1,NA),(0,RD),(40,O),(70,Y),(90,G)];ok=[(0,RD),(1,G)];bad=[(0,G),(1,RD)];link=[(-1,NA),(0,RD),(100000000,O),(100000001,Y),(1000000000,G)]
-    pages=[];t['dashboards']=[dict(uuid=uid('dashboard'),name='Zaick Linux · '+profile,pages=pages)];counter=0
+    pages=[];t['dashboards']=[dict(uuid=uid('dashboard'),name='Zaick Linux · '+profile+' · '+kind_name,pages=pages)];counter=0
     def page(n):
         global W
         W=[];pages.append(dict(name=f'{len(pages)+1:02d} · '+n,widgets=W))
@@ -744,10 +783,11 @@ for home in (False, True):
     traffic=[('Interfaccia * · traffico ricevuto','Ricevuti',5,False),('Interfaccia * · traffico inviato','Inviati',9,True)]
     page('Panoramica')
     card('status',0,0,36,3);w('problems','Avvisi aperti · da risolvere',36,0,36,3,[field('show',3),field('show_opdata',1),field('show_timeline',0),field('show_lines',10)])
-    for n_,name in enumerate(['cpu','ram','swap','temp','uptime','updates','services','access']):card(name,(n_%4)*18,3+2*(n_//4),18,2)
-    card('disks',0,7,36,4);card('net',36,7,36,4)
-    card('smart',0,11,36,3);card('logs',36,11,36,3)
-    card('guests',0,14,36,3);card('backups',36,14,36,3)
+    for n_,name in enumerate(['cpu','ram','swap','collector' if vm else 'temp','uptime','updates','services','access']):card(name,(n_%4)*18,3+2*(n_//4),18,2)
+    card('shares' if nas else 'disks',0,7,36,4);card('net',36,7,36,4)
+    if vm:card('logs',0,11,72,3)  # SMART e dischi fisici si leggono sull'host, non nella VM
+    else:card('smart',0,11,36,3);card('logs',36,11,36,3)
+    card('disks' if nas else 'guests',0,14,36,3);card('backups',36,14,36,3)
     plot('CPU e attesa I/O · 48 ore',[cpu,io],0,17,24);plot('RAM e swap · 48 ore',[mem,'zaick.swap'],24,17,24);pplot('Traffico di rete · 48 ore',traffic,48,17)
     card('pools',0,22,36,3);card('system',36,22,36,9)
     pplot('Dischi · lettura e scrittura · 48 ore',[('Disco * · velocità lettura','Lettura',5,False),('Disco * · velocità scrittura','Scrittura',9,True)],0,25,36,6)
@@ -768,9 +808,13 @@ for home in (False, True):
     pplot('Temperatura per disco',[('SMART * · temperatura','°C',4,False)],0,34,36);pplot('Usura per disco',[('SMART * · usura','Usura',6,False)],36,34,36)
     honey('Condivisioni NFS · lettura (vuoto se assenti)','NFS * · lettura',0,39,24,st=None);honey('NFS · scrittura','NFS * · scrittura',24,39,24,st=None);honey('NFS · latenza lettura','NFS * · latenza lettura',48,39,24,st=[(0,G),(20,Y),(50,O),(200,RD)])
     gp('NFS · traffico','NFS {#ZID} · Traffico',44,0,36,1);gp('NFS · latenza','NFS {#ZID} · Latenza',44,36,36,1)
-    page('Filesystem');top([('disks',0,0,72,4)],4);honey('Spazio occupato','FS * · spazio usato %',0,0);honey('Inode occupati','FS * · inode usati %',36,0)
+    page('Filesystem')
+    if nas:
+        top([('shares',0,0,36,4),('disks',36,0,36,4)],4);honey('Spazio dietro le cartelle esportate','Spazio condiviso * · spazio usato %',0,0,36);honey("Cartelle esportate · giorni all'esaurimento","Spazio condiviso * · giorni all'esaurimento",36,0,36,st=[(0,RD),(3,O),(14,Y),(30,G)]);OFF[0]+=5
+    else:top([('disks',0,0,72,4)],4)
+    honey('Spazio occupato'+(' · dischi (possono riempirsi)' if nas else ''),'FS * · spazio usato %',0,0,st=None if nas else scale);honey('Inode occupati','FS * · inode usati %',36,0)
     gp('Spazio %',fs['graph_prototypes'][0]['name'],5);gp('Inode %',gino,15)
-    remain=[(0,RD),(3,O),(14,Y),(30,G)];honey('Giorni all\'esaurimento · spazio',"FS * · giorni all'esaurimento spazio",0,25,st=remain);honey('Giorni all\'esaurimento · inode',"FS * · giorni all'esaurimento inode",36,25,st=remain)
+    remain=[(0,RD),(3,O),(14,Y),(30,G)];honey('Giorni all\'esaurimento · spazio',"FS * · giorni all'esaurimento spazio",0,25,st=None if nas else remain);honey('Giorni all\'esaurimento · inode',"FS * · giorni all'esaurimento inode",36,25,st=remain)
     for i,h in enumerate(['24 h','7 giorni','30 giorni']):honey('Crescita · '+h,'FS * · crescita '+h,24*i,30,24,st=None)
     gp('Ripartizione spazio',fs['graph_prototypes'][1]['name'],35)
     page('Rete');top([('net',0,0,72,4)],4);honey('Stato link','Interfaccia * · stato link',0,0,24,st=[(0,NA),(1,RD),(4,O),(6,G)]);honey('Velocità link (grigio = non dichiarata)','Interfaccia * · velocità link',24,0,24,st=link);honey('Saturazione banda','Interfaccia * · saturazione banda',48,0,24)
@@ -865,9 +909,11 @@ for home in (False, True):
         'containers':('Container',{'state':'stato','health':'salute','restarts':'riavvii','cpu':'CPU','ram':'RAM','pused':'RAM %','rx':'traffico ricevuto','tx':'traffico inviato','read':'lettura disco','write':'scrittura disco','oom':'memoria esaurita','bad':'anomalia'}),
         'backups':('Backup',{'age':'età ultimo successo','duration':'durata','size':'dimensione','failures':'errori consecutivi','ok':'esito','detail':'dettagli'}),
         'nfs':('NFS',{'server':'server','read':'lettura','write':'scrittura','read_ms':'latenza lettura','write_ms':'latenza scrittura','timeouts':'timeout'}),
+        'shares':('Spazio condiviso',{'folders':'cartelle esportate','missing':'cartelle mancanti','ok':'esito','pused':'spazio usato %','used':'spazio usato','total':'spazio totale','forecast':'giorni all\'esaurimento'}),
         'checks':('Test',{'kind':'tipo','state':'risultato','ok':'esito','ms':'latenza','loss':'perdita pacchetti','jitter':'jitter','days':'giorni alla scadenza TLS'})}
     RN={'net.if.get.discovery':'Interfacce di rete','vfs.dev.dependent.discovery':'Dischi','vfs.fs.get[short]':'Filesystem'}
-    for k,(lab,_) in F.items():RN['zaick.'+k+'.discovery']={'cores':'Core CPU','services':'Servizi systemd','smart':'Dischi SMART','gpu':'GPU','pools':'Pool storage','containers':'Container','backups':'Backup','checks':'Test di rete','nfs':'Condivisioni NFS'}[k]
+    for k,(lab,_) in F.items():
+        RN['zaick.'+k+'.discovery']={'cores':'Core CPU','services':'Servizi systemd','smart':'Dischi SMART','gpu':'GPU','pools':'Pool storage','containers':'Container','backups':'Backup','checks':'Test di rete','nfs':'Condivisioni NFS','shares':'Cartelle esportate via NFS'}[k]
     for x in I:
         if x['key'] in N:x['name']=N[x['key']]
         elif not x['key'].startswith(('zaick.max','zaick.card.','vfs.file.contents[/proc/meminfo]','vfs.fs.get','vfs.file.exists[','vfs.file.contents[/var/lib/zaick-linux/fast.json,UTF-8]','vfs.file.contents[/var/lib/zaick-linux/slow.json,UTF-8]')):raise ValueError('nome mancante '+x['key'])
@@ -880,7 +926,9 @@ for home in (False, True):
             elif fam in F:
                 lab,fl=F[fam];f=base.split('.')[-1];x['name']=lab+' {#ZID} · '+(fl.get(f) or 'dati (grezzi)')
             else:raise ValueError('nome mancante '+k)
-    TN={'Linux: /etc/passwd has been changed':'Sicurezza: /etc/passwd modificato','Linux: Configured max number of open file descriptors is too low':'Kernel: limite file aperti troppo basso',
+    TN={'Zaick: FS {#FSNAME}: mount di rete quasi pieno':'Mount di rete {#FSNAME}: quasi pieno','Zaick: Condivisa {#ZID}: esito negativo':'Spazio condiviso {#ZID}: cartella non disponibile',
+        'Zaick: Condivisa {#ZID}: spazio quasi esaurito':'Spazio condiviso {#ZID}: quasi pieno','Zaick: Condivisa {#ZID}: spazio in esaurimento':'Spazio condiviso {#ZID}: in esaurimento',
+        'Zaick: Condivisa {#ZID}: si riempie entro pochi giorni':'Spazio condiviso {#ZID}: si riempie entro pochi giorni','Linux: /etc/passwd has been changed':'Sicurezza: /etc/passwd modificato','Linux: Configured max number of open file descriptors is too low':'Kernel: limite file aperti troppo basso',
         'Linux: Configured max number of processes is too low':'Kernel: limite processi troppo basso','Linux: FS [{#FSNAME}]: Filesystem has become read-only':'Filesystem {#FSNAME}: passato in sola lettura',
         'Linux: Getting closer to file descriptors limit':'Kernel: vicino al limite di file aperti','Linux: Getting closer to process limit':'Kernel: vicino al limite di processi',
         'Linux: Interface {#IFNAME}: Ethernet has changed to lower speed than it was before':'Rete {#IFNAME}: velocità del link diminuita','Linux: Interface {#IFNAME}: High error rate':'Rete {#IFNAME}: troppi errori',
@@ -970,7 +1018,11 @@ for home in (False, True):
     def back_zero(ex):
         return f"max({first('last', ex)},#3)=0"
 
+    def gated(ex):
+        return " or ".join(g + "=" + ("0" if v == "1" else "1") for g, v in re.findall("(" + MR + ")=([01]) and", ex)) + " or " + sat(ex)
+
     REC = {
+        "gated": gated,
         "sat": sat, "flip": flip, "ok": back_ok, "bad": back_zero,
         "missing": lambda ex: f'count({first("last", ex)},#3,"eq","—")=3',
         "event": lambda ex: f"max({first('max', ex)},{quiet})=0",
@@ -978,7 +1030,7 @@ for home in (False, True):
         "increment": lambda ex: f"max({first('change', ex)},{quiet})-min({first('change', ex)},{quiet})=0",
         "agent": lambda ex: f"min({first('max', ex)},{rw})=1",
         "installed": lambda ex: f"last({first('last', ex)})=1",
-        "forecast": lambda ex: re.match(MR, ex)[0] + f"=0 or min({first('max', ex)},#2)>=" + re.search(r"<(" + MR + r")", ex)[1] + "*1.5",
+        "forecast": lambda ex: "".join(g + "=0 or " for g in re.findall("(" + MR + ")=1 and", ex)) + f"min({first('max', ex)},#2)>=" + re.search(r"<(" + MR + r")", ex)[1] + "*1.5",
         "complete": lambda ex: f"min({first('max', ex)},{rw})=1",
         "fast": lambda ex: "{$ZAICK.FAST.REQUIRED}=0 or count(" + first("nodata", ex) + ",10m)>=5",
         "slow": lambda ex: "{$ZAICK.SLOW.REQUIRED}=0 or count(" + first("nodata", ex) + ",30m)>=3",
@@ -990,14 +1042,15 @@ for home in (False, True):
         "load": lambda ex: f"max({first('min', ex)},{rw})/last({first('last', ex)})<{{$LOAD_AVG_PER_CPU.MAX.WARN}}*0.8",
     }
     POLICY = {
+        "gated": ["Filesystem {#FSNAME}: spazio quasi esaurito", "Filesystem {#FSNAME}: spazio in esaurimento", "Mount di rete {#FSNAME}: quasi pieno"],
         "sat": ["CPU: satura", "RAM: satura", "Swap: satura", "Rete {#IFNAME}: banda satura", "Disco {#DEVNAME}: I/O saturo",
-                "Filesystem {#FSNAME}: spazio quasi esaurito", "Filesystem {#FSNAME}: spazio in esaurimento",
+                "Spazio condiviso {#ZID}: quasi pieno", "Spazio condiviso {#ZID}: in esaurimento",
                 "Filesystem {#FSNAME}: inode quasi esauriti", "Filesystem {#FSNAME}: inode in esaurimento", "CPU: temperatura elevata"],
         "flip": ["Systemd: unità fallite", "Systemd: servizi obbligatori fermi", "Processi: zombie persistenti",
                  "Processi: bloccati in attesa I/O", "NFS {#ZID}: timeout verso il server", "Kernel: vicino al limite di file aperti",
                  "Kernel: vicino al limite di processi", "Disco {#DEVNAME}: latenza elevata", "CPU: pressione elevata",
                  "RAM: pressione elevata", "Dischi: pressione I/O elevata"],
-        "ok": ["SMART {#ZID}: disco in errore", "Pool {#ZID}: degradato o in errore", "Backup {#ZID}: fallito", "Test {#ZID}: fallito"],
+        "ok": ["Spazio condiviso {#ZID}: cartella non disponibile", "SMART {#ZID}: disco in errore", "Pool {#ZID}: degradato o in errore", "Backup {#ZID}: fallito", "Test {#ZID}: fallito"],
         "bad": ["Container {#ZID}: stato anomalo", "Sicurezza: policy non rispettata"],
         "missing": ["Filesystem: mount atteso mancante", "Rete: interfaccia attesa mancante", "Dischi: disco atteso mancante"],
         "event": ["Log: eventi critici"], "auth": ["Sicurezza: accessi falliti ripetuti"],
@@ -1005,7 +1058,7 @@ for home in (False, True):
                       "SMART {#ZID}: nuovi errori del supporto", "SMART {#ZID}: nuovi spegnimenti non sicuri"],
         "agent": ["Agent: non raggiungibile"], "complete": ["Monitoraggio: dati obbligatori incompleti"],
         "installed": ["Monitoraggio: collector Zaick non installato"],
-        "forecast": ["Filesystem {#FSNAME}: si riempie entro pochi giorni"],
+        "forecast": ["Filesystem {#FSNAME}: si riempie entro pochi giorni", "Spazio condiviso {#ZID}: si riempie entro pochi giorni"],
         "fast": ["Monitoraggio: raccolta base ferma"], "slow": ["Monitoraggio: raccolta estesa ferma"],
         "degraded": ["Systemd: sistema degradato"],
         "unit": ["Servizio {#ZID}: fallito", "Servizio {#ZID}: bloccato in avvio/arresto", "Servizio {#ZID}: obbligatorio fermo"],

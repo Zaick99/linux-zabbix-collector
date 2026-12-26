@@ -3,14 +3,16 @@
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
 cd "$(dirname "$0")"
-JOURNAL=0; HARDWARE=0
+JOURNAL=0; HARDWARE=0; NAS=0
 for arg in "$@"; do
  case "$arg" in
-  --help|-h) printf '%s\n' 'sudo sh install.sh [--with-journal] [--with-hardware]' \
+  --help|-h) printf '%s\n' 'sudo sh install.sh [--with-journal] [--with-hardware] [--nas]' \
    '  --with-journal   lettura dei log di sistema (registro errori)' \
-   '  --with-hardware  timer root per SMART, temperature dischi, LVM e Ceph (solo host fisici)'; exit 0;;
+   '  --with-hardware  timer root per SMART, temperature dischi, LVM e Ceph (solo host fisici)' \
+   '  --nas            NAS: contano le cartelle esportate, non il riempimento dei dischi dati'; exit 0;;
   --with-journal) JOURNAL=1;;
   --with-hardware) HARDWARE=1;;
+  --nas) NAS=1;;
   *) printf '%s\n' "Opzione sconosciuta: $arg" >&2; exit 2;;
  esac
 done
@@ -29,6 +31,14 @@ install -d -o root -g zabbix -m 750 /etc/zaick-linux
 install -d -o zabbix -g zabbix -m 700 /var/lib/zaick-linux
 for f in collector ops hardware extras; do install -o root -g root -m 644 "agent/$f.py" /usr/local/lib/zaick-linux/; done
 if [ ! -e /etc/zaick-linux/config.json ]; then install -o root -g zabbix -m 640 agent/config.json /etc/zaick-linux/; fi
+if [ "$NAS" = 1 ]; then
+ # Aggiunge solo la chiave "role": il resto della configurazione resta com'è.
+ /usr/bin/python3 -I -c 'import json,sys
+p=sys.argv[1]; d=json.load(open(p))
+if d.get("role")!="nas":
+ d["role"]="nas"; s=json.dumps(d,indent=2,ensure_ascii=False)+"\n"
+ open(p,"w").write(s)' /etc/zaick-linux/config.json || { printf '%s\n' 'config.json non valido: correggilo e rilancia' >&2; exit 1; }
+fi
 for mode in fast slow; do
  for suffix in service timer; do install -o root -g root -m 644 "agent/zaick-$mode.$suffix" /etc/systemd/system/; done
 done

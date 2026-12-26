@@ -24,6 +24,12 @@ curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/dow
 curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --with-hardware
 ```
 
+**NAS** (contano le cartelle esportate, non i dischi dati pieni)
+
+```sh
+curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --with-hardware --nas
+```
+
 Dopo due minuti **controlla che funzioni**:
 
 ```sh
@@ -36,14 +42,19 @@ Lo script [`get.sh`](get.sh) scarica il pacchetto dell'ultima release, ne verifi
 
 ### Scarica il template YAML
 
-| Profilo | Quando sceglierlo | Download |
+Scegli la riga in base alla macchina e la colonna in base al profilo.
+
+| Macchina | Homelab | Enterprise |
 |---|---|---|
-| **Homelab** | Per un laboratorio domestico: CPU e RAM generano un avviso al 100% per oltre 10 minuti. | [Scarica `zaick-linux-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-homelab.yaml) |
-| **Enterprise** | Per server di produzione: CPU e RAM generano un avviso già al 90% per circa 5 minuti. | [Scarica `zaick-linux.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux.yaml) |
+| **VM e container** | [`zaick-linux-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-homelab.yaml) | [`zaick-linux.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux.yaml) |
+| **Bare metal** (server fisici, Proxmox) | [`zaick-linux-baremetal-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-baremetal-homelab.yaml) | [`zaick-linux-baremetal.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-baremetal.yaml) |
+| **NAS** (esporta cartelle NFS) | [`zaick-linux-nas-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-nas-homelab.yaml) | [`zaick-linux-nas.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-nas.yaml) |
+
+**Homelab** avvisa quando CPU e RAM restano al 100% per oltre 10 minuti; **Enterprise** già al 90% per circa 5 minuti.
 
 In Zabbix apri **Raccolta dati → Template → Importa** e seleziona il file scaricato.
 
-In Zabbix 8.0 li trovi nel gruppo *Services Custom*, come **Linux by Zaick (ENTERPRISE)** e **Linux by Zaick (HOMELAB)**. Associa un solo profilo a ogni host. La copia originale in `src/` serve al generatore: non va importata.
+In Zabbix 8.0 li trovi nel gruppo *Services Custom*, per esempio come **Linux by Zaick (HOMELAB · VM)**. Associa un solo template a ogni host. La copia originale in `src/` serve al generatore: non va importata.
 
 ## Scelta e installazione
 
@@ -59,12 +70,27 @@ In Zabbix 8.0 li trovi nel gruppo *Services Custom*, come **Linux by Zaick (ENTE
    ```
 
    `--with-journal` concede **solo al servizio di raccolta rapido** il gruppo supplementare `systemd-journal`. Valuta l'accesso ai log prima di abilitarlo. Per non concederlo, ometti il flag, rimuovi `journal` da `required` se non lo consideri obbligatorio e controlla i permessi esistenti. Se lo avevi già attivato, rimuovi anche `/etc/systemd/system/zaick-fast.service.d/journal.conf` e usa `systemctl daemon-reload`. Il primo ciclo non ha il confronto CPU con il ciclo precedente: riprova dopo due minuti. In caso di errore: `journalctl -u zaick-fast.service -u zaick-slow.service -n 40 --no-pager`.
-3. In Zabbix → **Raccolta dati → Template → Importa**, carica `zaick-linux.yaml` (Enterprise) oppure `zaick-linux-homelab.yaml`. Puoi importare entrambi ma **associa un solo profilo a ogni host**, tramite la sua interfaccia agent. Non sovrapporre il template Linux originale o altri template con chiavi identiche. Per una migrazione preserva prima i dati e prova su un host di test: scollegare e cancellare gli elementi ereditati può comportare perdita dello storico.
+3. In Zabbix → **Raccolta dati → Template → Importa**, carica il [template adatto alla macchina](#scarica-il-template-yaml). Puoi importarli tutti ma **associane uno solo a ogni host**, tramite la sua interfaccia agent. Non sovrapporre il template Linux originale o altri template con chiavi identiche. Per una migrazione preserva prima i dati e prova su un host di test: scollegare e cancellare gli elementi ereditati può comportare perdita dello storico.
 4. Apri **Monitoraggio → Host → Dashboard → Zaick Linux**. Controlla l'orario degli snapshot nella pagina Manutenzione. La discovery dei filesystem è ogni 15 minuti; il calcolo dei tassi e le regole dipendenti richiedono più campioni. Una finestra da 48 ore non crea dati retroattivi. I trigger producono eventi: le azioni email/Telegram restano a carico del server.
 
 ### Modulo hardware: cosa cambia
 
 Su un host fisico `--with-hardware` attiva un timer eseguito come root. Se `smartctl` manca e il sistema usa APT, lo script installa `smartmontools` e disattiva il demone `smartd` appena installato. Il timer Zaick legge lo stato SMART: non sostituisce le notifiche o gli autotest di `smartd`. Per mantenere anche questi ultimi, configura il demone e riattivalo con `sudo systemctl enable --now smartmontools.service`.
+
+## VM, bare metal e NAS
+
+| | VM e container | Bare metal | NAS |
+|---|---|---|---|
+| **Dischi locali pieni** | Allarme | Allarme | **Nessun allarme sui dischi dati**; resta su `/`, `/boot`, `/var`, `/usr`, `/tmp`, `/opt` |
+| **Mount di rete (NFS, CIFS) quasi pieno** | Critico: Homelab 95%, Enterprise 90% | Come VM | Come VM, se il NAS ne monta |
+| **Cartelle esportate via NFS** | – | – | Preavviso (90% / 80%), critico (95% / 90%), previsione di riempimento e cartella sparita |
+| **SMART e temperatura CPU in prima pagina** | No: si leggono sull'host fisico | Sì | Sì |
+
+Sul NAS il collector legge le cartelle da `/var/lib/nfs/etab` o da `/etc/exports`. Le cartelle che stanno sullo stesso disco o pool (es. mergerfs) si riempiono insieme: generano **un solo allarme**, che le elenca. Preavviso e previsione arrivano solo dal NAS; le macchine che montano la cartella danno solo l'allarme critico.
+
+Installa il collector sul NAS con `--nas`: aggiunge `"role": "nas"` a `/etc/zaick-linux/config.json`, così anche l'indice di salute ignora i dischi dati pieni. Per seguire cartelle non esportate via NFS (es. Samba) elencale in `"shares": ["/srv/dati"]`.
+
+**Passare da un template all'altro:** importa quello nuovo, poi sull'host scegli **Scollega** (non «Scollega e cancella») per il vecchio e associa il nuovo: le chiavi sono le stesse. I template per VM mantengono il nome tecnico dei precedenti `zaick-linux` e `zaick-linux-homelab`: reimportandoli si aggiornano sul posto. Se avevi personalizzato `{$VFS.FS.PUSED.MAX.CRIT}` per un mount di rete, ora usa `{$ZAICK.NFS.PUSED.MAX}`.
 
 ## Comportamento e soglie predefinite
 
@@ -72,7 +98,7 @@ Su un host fisico `--with-hardware` attiva un timer eseguito come root. Se `smar
 |---|---|---|
 | CPU e RAM | ≥90% per circa 5 min | 100% per oltre 10 min |
 | I/O occupato | ≥90% | ≥100% per oltre 10 min |
-| Filesystem e inode | 80% preavviso, 90% critico | 100% per oltre 10 min, niente preavviso |
+| Filesystem locali e inode | 80% preavviso, 90% critico | 100% per oltre 10 min, niente preavviso |
 | Rete / swap | 85% / 80% | ≥100% per oltre 10 min |
 | Latenza lettura o scrittura | >20 ms, 15 min | >100 ms, 20 min |
 | CPU / HDD / SSD | 85 / 50 / 70 °C | 95 / 55 / 80 °C |
@@ -89,6 +115,10 @@ Le saturazioni usano il **minimo di tutti i campioni**, non la media. A frequenz
 | `{$CPU.UTIL.CRIT}` / `{$MEMORY.UTIL.MAX}` | CPU e RAM, valori da 0 a 100 |
 | `{$ZAICK.DISK.BUSY:"sda"}` | Attività I/O del disco |
 | `{$VFS.FS.PUSED.MAX.CRIT:"/data"}` | Spazio occupato su /data |
+| `{$ZAICK.NFS.PUSED.MAX:"/mnt/nas"}` | Mount di rete: spazio occupato oltre cui avvisare |
+| `{$ZAICK.NFS.ALERT:"/mnt/nas"}` | `0` spegne l'allarme su quel mount di rete |
+| `{$ZAICK.SHARE.PUSED.WARN:"/srv/nas"}` / `{$ZAICK.SHARE.PUSED.CRIT:"/srv/nas"}` | NAS: preavviso e critico dello spazio condiviso |
+| `{$ZAICK.FS.ALERT:"/data"}` | Allarmi di spazio su un filesystem locale: `1` attivi, `0` spenti |
 | `{$ZAICK.INODES.CRIT:"/data"}` | Inode occupati |
 | `{$IF.UTIL.MAX:"ens18"}` | Soglia banda percentuale |
 | `{$ZAICK.IF.BPS:"ens18"}` | Solo se il driver non espone la velocità: es. `1000000000` per 1 Gbit/s |
@@ -151,7 +181,7 @@ Le temperature dipendono da hwmon/thermal e dai driver disponibili. La topologia
 
 ## Aggiornamento, test e rimozione
 
-Modifiche ai template: `src/build.py` genera entrambi a partire dalla copia esatta dell'allegato `src/linux-original.txt`. Il collector usa la libreria standard; per rigenerare e testare serve anche PyYAML.
+Modifiche ai template: `src/build.py` genera i sei template a partire dalla copia esatta dell'allegato `src/linux-original.txt`. Il collector usa la libreria standard; per rigenerare e testare serve anche PyYAML.
 
 ```sh
 python3 src/build.py

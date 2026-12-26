@@ -56,6 +56,54 @@ class Health(unittest.TestCase):
         self.assertNotIn("score", c.health({}, {}, ["journal"]))
         self.assertNotIn("score", c.health(f, {}, ["smart"]))
 
+    def test_export_paths(self):
+        import collector as c
+
+        etab = "/srv/nas/pve\t192.0.2.0/24(rw,sync)\n/srv/con\\040spazio\t*(ro)\n/srv/nas/pve\t192.0.2.9(rw)\n"
+        self.assertEqual(c.export_paths(etab, ["/altro *(rw)"]), ["/srv/nas/pve", "/srv/con spazio"])
+        conf = '# commento\n"/srv/a b" *(rw)\n/srv/c/ \\\n  192.0.2.1(rw)\n\n'
+        self.assertEqual(c.export_paths("", [conf]), ["/srv/a b", "/srv/c"])
+
+    def test_shares_grouped_by_filesystem(self):
+        """Più cartelle sullo stesso pool: una voce sola. Cartella sparita: ok=0."""
+        import collector as c
+        from types import SimpleNamespace as V
+        from unittest.mock import patch
+
+        files = {
+            "/var/lib/nfs/etab": "/srv/nas/a\t*(rw)\n/srv/nas/b\t*(rw)\n/srv/nas/via\t*(rw)\n/mnt/disk1/t\t*(rw)\n/mnt/remoto\t*(rw)\n/srv/nas/quota\t*(rw)",
+            "/proc/self/mounts": "/dev/sda1 / ext4 rw 0 0\n1:2 /srv/nas fuse.mergerfs rw 0 0\n/dev/sdb1 /mnt/disk1 ext4 rw 0 0\nx:/y /mnt/remoto nfs4 rw 0 0",
+        }
+
+        def statvfs(path):
+            if path == "/srv/nas/via":
+                raise FileNotFoundError(path)
+            if path == "/srv/nas/b":
+                raise PermissionError(path)
+            self.assertNotEqual(path, "/mnt/remoto")  # potrebbe bloccarsi
+            size = 1000 if path.startswith("/mnt") else 50 if path.endswith("quota") else 2000
+            return V(f_blocks=size, f_bfree=size // 10, f_bavail=size // 10, f_frsize=4096)
+
+        with patch.object(c, "text", lambda p: files.get(str(p), "")), patch.object(c.os, "statvfs", statvfs):
+            rows = {r["id"]: r for r in c.shares()}
+        self.assertEqual(set(rows), {"/srv/nas", "/mnt/disk1", "/srv/nas/quota"})
+        self.assertEqual(rows["/srv/nas"]["folders"], "/srv/nas/a, /srv/nas/b, /srv/nas/via")
+        self.assertEqual((rows["/srv/nas"]["ok"], rows["/srv/nas"]["missing"]), (0, "/srv/nas/via"))
+        self.assertEqual(rows["/mnt/disk1"]["ok"], 1)
+        self.assertEqual(rows["/mnt/disk1"]["pused"], 90.0)
+
+    def test_nas_score_follows_shares(self):
+        import collector as c
+
+        f = {"cpu": 1, "memory": 1, "fs": 10, "readonly": 0, "role": "nas",
+             "shares": [{"id": "/srv/nas", "ok": 1, "pused": 96.0}]}
+        r = c.health(f, {}, [])
+        self.assertIn("Spazio condiviso /srv/nas quasi pieno (96%)", [i["text"] for i in r["issues"]])
+        f["shares"][0]["pused"] = 50.0
+        self.assertEqual(c.health(f, {}, [])["score"], 100)
+        f["shares"][0].update(ok=0, missing="/srv/nas/a")
+        self.assertIn("Cartella condivisa /srv/nas/a non disponibile", [i["text"] for i in c.health(f, {}, [])["issues"]])
+
     def test_reasons_and_io_pressure(self):
         import collector as c
 
