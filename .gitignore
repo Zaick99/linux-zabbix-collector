@@ -1,0 +1,13 @@
+# Esportazioni di produzione e dati locali: non pubblicare
+/backup/
+/dist/
+.env
+.env.*
+*.pem
+*.key
+*.log
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.venv/
+.DS_Store

@@ -1,0 +1,24 @@
+[Unit]
+Description=Zaick Linux - publish sanitized local Docker metrics
+After=docker.service
+ConditionPathExists=/run/docker.sock
+ConditionFileIsExecutable=/usr/bin/docker
+
+[Service]
+Type=oneshot
+User=root
+Group=zabbix
+UMask=0027
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/zaick-linux/extras.py --docker-snapshot
+TimeoutStartSec=70s
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/zaick-linux-status
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=

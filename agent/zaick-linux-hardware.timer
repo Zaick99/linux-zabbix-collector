@@ -1,0 +1,11 @@
+[Unit]
+Description=Zaick Linux - aggiorna hardware ogni cinque minuti
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=zaick-linux-hardware.service
+
+[Install]
+WantedBy=timers.target

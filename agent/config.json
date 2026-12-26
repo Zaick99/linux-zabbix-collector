@@ -1,0 +1,21 @@
+{
+  "required": [
+    "cpu",
+    "systemd",
+    "process",
+    "journal"
+  ],
+  "enable_hardware": true,
+  "enable_extras": true,
+  "mounts": [
+    "/"
+  ],
+  "devices": [],
+  "interfaces": [],
+  "ops": {
+    "critical_services": [],
+    "journal_messages": true,
+    "syslog_fallback": false
+  },
+  "extras": {}
+}

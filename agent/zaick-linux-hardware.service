@@ -1,0 +1,20 @@
+[Unit]
+Description=Zaick Linux - snapshot SMART, pool, LVM e Ceph
+
+[Service]
+Type=oneshot
+User=root
+Group=zabbix
+UMask=0027
+RuntimeDirectory=zaick-linux
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/zaick-linux/hardware.py --snapshot
+TimeoutStartSec=130s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6

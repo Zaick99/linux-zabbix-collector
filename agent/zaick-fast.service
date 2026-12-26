@@ -1,0 +1,19 @@
+[Unit]
+Description=Zaick Linux | raccolta fast
+After=local-fs.target
+[Service]
+Type=oneshot
+User=zabbix
+Group=zabbix
+UMask=0077
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+Environment=LC_ALL=C
+StateDirectory=zaick-linux
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 -B -E -s /usr/local/lib/zaick-linux/collector.py fast
+# Niente namespace di mount: compatibile con container LXC senza nesting.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+TimeoutStartSec=50
