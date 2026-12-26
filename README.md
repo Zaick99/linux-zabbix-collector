@@ -1,10 +1,17 @@
 <img src="assets/zaick-linux.svg" alt="Icona Zaick Linux: una Z e una spia di stato" width="88" height="88">
 
-# Zaick Linux
+# Linux Zabbix Collector
 
-Monitoraggio Linux per Zabbix: due profili, **Enterprise** e **Homelab**, con la stessa dashboard in italiano e soglie di allarme diverse.
+Collector per host Linux e template per Zabbix 8.0. I profili **Homelab** ed **Enterprise** condividono la dashboard in italiano, ma usano soglie di allarme diverse.
 
-**Template pronti da importare:** [Enterprise](zaick-linux.yaml) · [Homelab](zaick-linux-homelab.yaml)
+### Scarica il template YAML
+
+| Profilo | Quando sceglierlo | Download |
+|---|---|---|
+| **Homelab** | Per un laboratorio domestico: CPU e RAM generano un avviso al 100% per oltre 10 minuti. | [Scarica `zaick-linux-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-homelab.yaml) |
+| **Enterprise** | Per server di produzione: CPU e RAM generano un avviso già al 90% per circa 5 minuti. | [Scarica `zaick-linux.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux.yaml) |
+
+In Zabbix apri **Raccolta dati → Template → Importa** e seleziona il file scaricato.
 
 In Zabbix 8.0 li trovi nel gruppo *Services Custom*, come **Linux by Zaick (ENTERPRISE)** e **Linux by Zaick (HOMELAB)**. Associa un solo profilo a ogni host. La copia originale in `src/` serve al generatore: non va importata.
 
