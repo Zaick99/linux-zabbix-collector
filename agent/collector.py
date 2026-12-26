@@ -107,7 +107,8 @@ def inventory():
 def basics(config, base):
     inv = inventory()
     d = {"inventory": inv}
-    temp = sensor()
+    # In VM e container la temperatura è quella dell'host fisico: la misura lui.
+    temp = sensor() if inv.get("virt", "none") == "none" else None
     if temp is not None:
         d["cpu_temp"] = temp
     mem = dict(re.findall(r"^(\w+):\s+(\d+)", text("/proc/meminfo"), re.M))

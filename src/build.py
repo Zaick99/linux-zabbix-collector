@@ -49,7 +49,7 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
     renew(t)
     renew(e["graphs"])
     renew(e["triggers"])
-    t["vendor"] = {"name": "Zaick", "version": "1.4.0"}
+    t["vendor"] = {"name": "Zaick", "version": "1.4.1"}
     t["name"] = "Linux by Zaick (" + profile.upper() + " · " + kind_name + ")"
     e["template_groups"] = [{"uuid": "ca5770d198df4eb4a838b4c5a039b80f", "name": "Services Custom"}]
     t["groups"] = [{"name": "Services Custom"}]
@@ -721,7 +721,7 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
              [js('var x=JSON.parse(value);' + code)], rule=rule)
     graph('Zaick · CPU e memoria',['system.cpu.util','vm.memory.util','zaick.swap'],percent=True)
     graph('Zaick · pressione Linux',['zaick.psi.'+k+'_60' for k in ('cpu_some','memory_some','io_some')],percent=True)
-    graph('Zaick · temperatura CPU',['zaick.cpu_temp']);graph('Zaick · salute',['zaick.health.score'],percent=True)
+    graph('Zaick · temperatura CPU',['zaick.cpu_temp']) if not vm else None;graph('Zaick · salute',['zaick.health.score'],percent=True)
 
 
     # Schede HTML della dashboard: valori chiari a colpo d'occhio ("RAM in uso 2,5 / 7,8 GB"), colori Zaick.
@@ -1126,6 +1126,14 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
             continue
         tr["manual_close"] = "YES"
     byname = {tr["name"]: tr for tr in triggers}
+    if vm:
+        # Nelle VM la temperatura non serve: è quella dell'host fisico, che ha già il suo allarme.
+        # Disattivata e non tolta, così la reimportazione la spegne anche dove il template è già in uso.
+        gpu = next(r for r in R if r["key"] == "zaick.gpu.discovery")["item_prototypes"]
+        for i in list(it.values()) + gpu:
+            if i["key"] in ("zaick.cpu_temp", "zaick.card.temp", 'zaick.gpu.temp["{#ZID}"]'):
+                i["status"] = "DISABLED"
+        byname["CPU: temperatura elevata"]["status"] = "DISABLED"
     # Titolo dell'evento con il dettaglio concreto. Il nome del trigger resta fisso.
     # {HOST.HOST} e non il nome del template: Zabbix non lo riscrive quando associa il template a un host.
     def V(k):

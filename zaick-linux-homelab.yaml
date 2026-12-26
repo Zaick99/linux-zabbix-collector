@@ -12,7 +12,7 @@ zabbix_export:
       readme: Zaick Linux • Homelab • VM. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto. Non associare insieme al template Linux originale o all’altro profilo. Le soglie di colore sono indipendenti dagli allarmi. Consultare README.md per permessi, SMART e journal.
       vendor:
         name: Zaick
-        version: 1.4.0
+        version: 1.4.1
       groups:
         - name: Services Custom
       items:
@@ -794,7 +794,9 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.cpu_temp,15m)<{$ZAICK.TEMP.CPU}-5
               manual_close: 'YES'
+              status: DISABLED
               event_name: 'CPU: temperatura elevata: {{?last(/{HOST.HOST}/zaick.cpu_temp)}.fmtnum(0)} °C'
+          status: DISABLED
         - uuid: 8a88d3a255a04c87aff8e243d725ad01
           key: zaick.table
           name: Sistema · scheda tecnica
@@ -3489,6 +3491,7 @@ zabbix_export:
             - type: DISCARD_UNCHANGED_HEARTBEAT
               parameters:
                 - 30m
+          status: DISABLED
         - uuid: dec2497cee4f47879a1e6e3126aae713
           key: zaick.card.updates
           name: Scheda · Aggiornamenti
@@ -5988,6 +5991,7 @@ zabbix_export:
                   parameters:
                     - $.temp
                   error_handler: DISCARD_VALUE
+              status: DISABLED
             - uuid: d27b65f973974e2a8b5b0ce3e2a4488a
               key: zaick.gpu.util["{#ZID}"]
               name: GPU {#ZID} · utilizzo
@@ -9693,16 +9697,6 @@ zabbix_export:
       ymin_type_1: FIXED
       ymax_type_1: FIXED
       yaxismax: '100'
-    - uuid: ac548e4a75d64c50bfc0408baf76038d
-      name: Zaick · temperatura CPU
-      graph_items:
-        - sortorder: '0'
-          drawtype: BOLD_LINE
-          color: 38BDF8
-          item:
-            host: zaick-linux-homelab
-            key: zaick.cpu_temp
-      ymin_type_1: FIXED
     - uuid: 21b7d539f3634492a1719b64b6f12909
       name: Zaick · salute
       graph_items:

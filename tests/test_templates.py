@@ -117,6 +117,10 @@ class Templates(unittest.TestCase):
             self.assertEqual("zaick.card.shares" in keys, role == "nas")
             self.assertEqual("zaick.card.temp" in keys, role != "vm")
             self.assertEqual("zaick.card.smart" in keys, role != "vm")
+            off = {i["key"] for i in t["items"] if i.get("status") == "DISABLED"}
+            self.assertEqual({"zaick.cpu_temp", "zaick.card.temp"} <= off, role == "vm")
+            alarm = next(x for i in t["items"] for x in i.get("triggers", []) if x["name"] == "CPU: temperatura elevata")
+            self.assertEqual(alarm.get("status") == "DISABLED", role == "vm")
 
     def test_missing_and_windows(self):
         t = yaml.load(

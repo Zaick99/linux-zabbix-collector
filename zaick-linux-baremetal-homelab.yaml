@@ -12,7 +12,7 @@ zabbix_export:
       readme: Zaick Linux • Homelab • Bare metal. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto. Non associare insieme al template Linux originale o all’altro profilo. Le soglie di colore sono indipendenti dagli allarmi. Consultare README.md per permessi, SMART e journal.
       vendor:
         name: Zaick
-        version: 1.4.0
+        version: 1.4.1
       groups:
         - name: Services Custom
       items:

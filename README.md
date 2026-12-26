@@ -84,7 +84,8 @@ Su un host fisico `--with-hardware` attiva un timer eseguito come root. Se `smar
 | **Dischi locali pieni** | Allarme | Allarme | **Nessun allarme sui dischi dati**; resta su `/`, `/boot`, `/var`, `/usr`, `/tmp`, `/opt` |
 | **Mount di rete (NFS, CIFS) quasi pieno** | Critico: Homelab 95%, Enterprise 90% | Come VM | Come VM, se il NAS ne monta |
 | **Cartelle esportate via NFS** | – | – | Preavviso (90% / 80%), critico (95% / 90%), previsione di riempimento e cartella sparita |
-| **SMART e temperatura CPU in prima pagina** | No: si leggono sull'host fisico | Sì | Sì |
+| **SMART in prima pagina** | No: si legge sull'host fisico | Sì | Sì |
+| **Temperatura CPU** | Disattivata: la misura l'host fisico | Sì, con allarme | Sì, con allarme |
 
 Sul NAS il collector legge le cartelle da `/var/lib/nfs/etab` o da `/etc/exports`. Le cartelle che stanno sullo stesso disco o pool (es. mergerfs) si riempiono insieme: generano **un solo allarme**, che le elenca. Preavviso e previsione arrivano solo dal NAS; le macchine che montano la cartella danno solo l'allarme critico.
 
