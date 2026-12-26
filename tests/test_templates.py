@@ -181,7 +181,7 @@ class Templates(unittest.TestCase):
         mem = "MemTotal: 2097152 kB\nMemFree: 1024 kB\nMemAvailable: 20480 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n"
         html = render("zaick.card.ram", mem)
         self.assertIn("2,0 / 2,0 GB", html)
-        self.assertIn("EF4444", html)  # rosso: RAM piena
+        self.assertIn("DC2626", html)  # rosso: RAM piena
         self.assertIn("Non configurata", render("zaick.card.swap", mem))
         self.assertIn("Collector non installato", render("zaick.card.temp", '{"missing":1}'))
         self.assertIn("MONITORAGGIO INCOMPLETO", render("zaick.card.status", '{"missing":1}'))
@@ -194,7 +194,7 @@ class Templates(unittest.TestCase):
         self.assertIn("DATI FERMI", render("zaick.card.status", '{"epoch":1000,"health":{}}'))
         acc = '{"epoch":%d,"access":{"ok":1,"recent":12,"hour":40,"day":41,"last":"20/12 14:38 · utente root da 192.0.2.9 · SSH","top":"192.0.2.9 (SSH) ×41: root"}}' % _t.time()
         self.assertIn("41 tentativi", render("zaick.card.access", acc))
-        self.assertIn("F97316", render("zaick.card.access", acc))  # arancione: 40 nell'ultima ora
+        self.assertIn("EA580C", render("zaick.card.access", acc))  # arancione: 40 nell'ultima ora
         listing = render("zaick.card.access_list", acc)
         self.assertIn("192.0.2.9 (SSH) ×41: root", listing)
         self.assertIn("Nessuno", render("zaick.card.access", '{"epoch":%d,"access":{"ok":1,"recent":0,"hour":0,"day":0}}' % _t.time()))
@@ -298,11 +298,11 @@ class Templates(unittest.TestCase):
 
         fs = [{"fsname": "/", "fstype": "ext4", "bytes": {"total": 100, "used": 10, "free": 90}},
               {"fsname": "/mnt/disk1", "fstype": "ext4", "bytes": {"total": 100, "used": 99, "free": 1}}]
-        self.assertNotIn("EF4444", render("zaick-linux-nas", "disks", fs))
-        self.assertIn("EF4444", render("zaick-linux", "disks", fs))
+        self.assertNotIn("DC2626", render("zaick-linux-nas", "disks", fs))
+        self.assertIn("DC2626", render("zaick-linux", "disks", fs))
         fast = {"epoch": int(time.time()), "shares": [{"id": "/srv/nas", "ok": 1, "folders": "/srv/nas/a, /srv/nas/b", "pused": 96.0, "used": 96, "total": 100}]}
         html = render("zaick-linux-nas", "shares", fast)
-        self.assertIn("EF4444", html)
+        self.assertIn("DC2626", html)
         self.assertIn("/srv/nas/a, /srv/nas/b", html)
         fast["shares"] = [{"id": "/srv/nas", "ok": 0, "folders": "/srv/nas/a", "missing": "/srv/nas/a", "pused": 1.0, "used": 1, "total": 100}]
         self.assertIn("manca /srv/nas/a", render("zaick-linux-nas", "shares", fast))
