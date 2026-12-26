@@ -126,6 +126,7 @@ def _processes(previous, current, elapsed):
     counts.update(threads=0, total=0)
     tops = {k: [] for k in ("ram", "threads", "cpu", "read", "write")}
     hidden = visible = 0
+    names = {"blocked": {}, "zombie": {}}
     try:
         dirs = list(_PROC.iterdir())
     except OSError:
@@ -149,6 +150,9 @@ def _processes(previous, current, elapsed):
             counts[_STATES[fields[0]]] += 1
         name = re.sub(r"[^a-zA-Z0-9_@.+:/-]", "_", comm[:64])
         label = f"{name} ({pid})"
+        group = names.get(_STATES.get(fields[0]))
+        if group is not None:
+            group[name] = group.get(name, 0) + 1
         tops["ram"].append((rss, label))
         tops["threads"].append((threads, label))
         sample = snapshot[pid] = [start, cpu, *_io(directory)]
@@ -172,6 +176,12 @@ def _processes(previous, current, elapsed):
                 tops[key].append((value, label))
     if not counts["total"]:
         return {}
+    for key, group in names.items():
+        if group:
+            rows = heapq.nlargest(5, group.items(), key=lambda x: x[1])
+            counts[key + "_names"] = ", ".join(
+                n if c == 1 else f"{n} ×{c}" for n, c in rows
+            )
     cgroups = None
     if hidden > visible:
         # Senza root /proc/PID/io degli altri utenti non è leggibile: si passa ai servizi.
@@ -237,6 +247,26 @@ def _valid(name):
     return isinstance(name, str) and len(name) <= 255 and _UNIT.fullmatch(name)
 
 
+_RESULTS = {
+    "timeout": "tempo scaduto",
+    "watchdog": "non rispondeva (watchdog)",
+    "signal": "terminato da un segnale",
+    "core-dump": "andato in crash",
+    "oom-kill": "chiuso per memoria esaurita",
+    "start-limit-hit": "troppi riavvii ravvicinati",
+    "resources": "risorse o file mancanti",
+    "dependency": "dipendenza non avviata",
+}
+
+
+def _why(props):
+    """Motivo leggibile del fallimento di un'unità."""
+    result = props.get("Result", "")
+    if result == "exit-code":
+        return "uscito con errore " + (props.get("ExecMainStatus") or "?")
+    return _RESULTS.get(result, "fallito")
+
+
 def _systemd(opts, previous, current, elapsed):
     manager = _props(_run(*_SHOW, "--property=SystemState,NFailedUnits") or "")
     summary = {}
@@ -249,7 +279,7 @@ def _systemd(opts, previous, current, elapsed):
         *_SHOW,
         "--all",
         "--property=Id,ActiveState,SubState,Type,UnitFileState,"
-        "NRestarts,MemoryCurrent,CPUUsageNSec",
+        "NRestarts,MemoryCurrent,CPUUsageNSec,Result,ExecMainStatus",
         "--",
         "*.service",
         "*.mount",
@@ -293,6 +323,8 @@ def _systemd(opts, previous, current, elapsed):
             down=int(required and not running),
             stuck=int(active in ("activating", "deactivating")),
         )
+        if active == "failed":
+            unit["why"] = _why(props)
         if props.get("UnitFileState"):
             unit["enabled"] = props["UnitFileState"]
         for field, key in (("MemoryCurrent", "ram"), ("NRestarts", "restarts")):

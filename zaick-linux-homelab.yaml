@@ -12,7 +12,7 @@ zabbix_export:
       readme: Zaick Linux • Homelab • VM. Derivato da Zabbix Linux 8.0-3. Agent 2 passivo; per dati estesi installare i timer inclusi nel pacchetto. Non associare insieme al template Linux originale o all’altro profilo. Le soglie di colore sono indipendenti dagli allarmi. Consultare README.md per permessi, SMART e journal.
       vendor:
         name: Zaick
-        version: 1.3.0
+        version: 1.4.0
       groups:
         - name: Services Custom
       items:
@@ -232,6 +232,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/system.cpu.util,15m)<{$CPU.UTIL.CRIT}-5
               manual_close: 'YES'
+              event_name: 'CPU: satura al {{?last(/{HOST.HOST}/system.cpu.util)}.fmtnum(0)}%'
         - uuid: 005f3afff4804a11a0e072aabf484f37
           name: CPU · tempo guest
           key: system.cpu.util[,guest]
@@ -350,6 +351,7 @@ zabbix_export:
                 - tag: scope
                   value: security
               recovery_mode: NONE
+              event_name: 'Sistema: nome host cambiato in {?last(/{HOST.HOST}/system.hostname)}'
         - uuid: f988251da0804f419d2ffcb651dabfd5
           name: Sistema · ora locale
           key: system.localtime
@@ -594,6 +596,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/vm.memory.util,15m)<{$MEMORY.UTIL.MAX}-5
               manual_close: 'YES'
+              event_name: 'RAM: satura al {{?last(/{HOST.HOST}/vm.memory.util)}.fmtnum(0)}%'
         - uuid: 19da8318b31842d4ad80d6a583b6b1a4
           name: Agent · disponibilità
           type: INTERNAL
@@ -791,6 +794,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.cpu_temp,15m)<{$ZAICK.TEMP.CPU}-5
               manual_close: 'YES'
+              event_name: 'CPU: temperatura elevata: {{?last(/{HOST.HOST}/zaick.cpu_temp)}.fmtnum(0)} °C'
         - uuid: 8a88d3a255a04c87aff8e243d725ad01
           key: zaick.table
           name: Sistema · scheda tecnica
@@ -854,6 +858,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: count(/zaick-linux-homelab/zaick.missing_mounts,#3,"eq","—")=3
               manual_close: 'YES'
+              event_name: 'Filesystem: mount atteso mancante: {?last(/{HOST.HOST}/zaick.missing_mounts)}'
         - uuid: 308ecba9c5dd4b02907143da641c6ec9
           key: zaick.missing_nics
           name: Controllo · interfacce attese mancanti
@@ -885,6 +890,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: count(/zaick-linux-homelab/zaick.missing_nics,#3,"eq","—")=3
               manual_close: 'YES'
+              event_name: 'Rete: interfaccia attesa mancante: {?last(/{HOST.HOST}/zaick.missing_nics)}'
         - uuid: 8555a46cf0ad4086a0ba21d23646151d
           key: zaick.missing_devices
           name: Controllo · dischi attesi mancanti
@@ -916,6 +922,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: count(/zaick-linux-homelab/zaick.missing_devices,#3,"eq","—")=3
               manual_close: 'YES'
+              event_name: 'Dischi: disco atteso mancante: {?last(/{HOST.HOST}/zaick.missing_devices)}'
         - uuid: 07f4719c24c84727a403a9f7bac98262
           key: zaick.forks
           name: Processi · creati al secondo
@@ -1000,6 +1007,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: min(/zaick-linux-homelab/zaick.health.complete,15m)=1
               manual_close: 'YES'
+              event_name: 'Monitoraggio: dati obbligatori incompleti: {?last(/{HOST.HOST}/zaick.detail.missing)}'
         - uuid: 9243d304661f4d4dba94f8f3a2260564
           key: zaick.health.coverage
           name: Salute · copertura %
@@ -1252,9 +1260,13 @@ zabbix_export:
                 - name: 'Monitoraggio: raccolta base ferma'
                   expression: '{$ZAICK.FAST.REQUIRED}=1 and nodata(/zaick-linux-homelab/zaick.epoch,4m)=1'
                   recovery_expression: '{$ZAICK.FAST.REQUIRED}=0 or count(/zaick-linux-homelab/zaick.epoch,10m)>=5'
+                - name: 'Systemd: unità fallite'
+                  expression: min(/zaick-linux-homelab/zaick.systemd.failed,5m)>0
+                  recovery_expression: max(/zaick-linux-homelab/zaick.systemd.failed,15m)<=0
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: count(/zaick-linux-homelab/zaick.systemd.state,15m,"eq","degradato")=0
               manual_close: 'YES'
+              event_name: 'Systemd: sistema degradato: {?last(/{HOST.HOST}/zaick.detail.systemd)}'
         - uuid: 914b9d722945494f97afa3fc1391e3f6
           key: zaick.systemd.failed
           name: Systemd · unità fallite
@@ -1285,6 +1297,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.systemd.failed,15m)<=0
               manual_close: 'YES'
+              event_name: 'Systemd: unità fallite: {?last(/{HOST.HOST}/zaick.detail.systemd)}'
         - uuid: 42ba40871b234dad98935d98e31d394e
           key: zaick.systemd.down
           name: Systemd · servizi obbligatori fermi
@@ -1315,6 +1328,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.systemd.down,15m)<=0
               manual_close: 'YES'
+              event_name: 'Systemd: servizi obbligatori fermi: {?last(/{HOST.HOST}/zaick.detail.down)}'
         - uuid: c323408a55bb4e0894e27b76111ca5be
           key: zaick.systemd.restarts
           name: Systemd · riavvii automatici nel minuto
@@ -1360,6 +1374,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.process.zombie,15m)<={$ZAICK.PROC.ZOMBIE}
               manual_close: 'YES'
+              event_name: 'Processi: zombie persistenti: {{?last(/{HOST.HOST}/zaick.process.zombie)}.fmtnum(0)} · {?last(/{HOST.HOST}/zaick.detail.zombie)}'
         - uuid: 38acfe13b87a42bcbad851989bc53925
           key: zaick.process.blocked
           name: Processi · bloccati in attesa I/O (D)
@@ -1390,6 +1405,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.process.blocked,15m)<={$ZAICK.PROC.BLOCKED}
               manual_close: 'YES'
+              event_name: 'Processi: bloccati in attesa I/O: {{?last(/{HOST.HOST}/zaick.process.blocked)}.fmtnum(0)} · {?last(/{HOST.HOST}/zaick.detail.blocked)}'
         - uuid: fa563442267941858c6187e9ff6ac6be
           key: zaick.process.sleeping
           name: Processi · in attesa
@@ -1577,6 +1593,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.journal.critical,{$ZAICK.EVENT.QUIET})=0
               manual_close: 'YES'
+              event_name: 'Log: eventi critici: {?last(/{HOST.HOST}/zaick.detail.critical)}'
         - uuid: 517265f673af45fd93b00be725c37ee8
           key: zaick.journal.oom
           name: Log · memoria esaurita (OOM)
@@ -1806,6 +1823,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.access.recent,1h)<{$ZAICK.AUTH.MAX}
               manual_close: 'YES'
+              event_name: 'Sicurezza: accessi falliti ripetuti: {{?last(/{HOST.HOST}/zaick.access.recent)}.fmtnum(0)} in 5 minuti · {?last(/{HOST.HOST}/zaick.access.last)}'
         - uuid: 14b40fdf366040f39990ef510ac5009a
           key: zaick.access.hour
           name: Sicurezza · accessi falliti nell'ultima ora
@@ -2365,6 +2383,7 @@ zabbix_export:
                 - name: 'Monitoraggio: raccolta base ferma'
                   expression: '{$ZAICK.FAST.REQUIRED}=1 and nodata(/zaick-linux-homelab/zaick.epoch,4m)=1'
                   recovery_expression: '{$ZAICK.FAST.REQUIRED}=0 or count(/zaick-linux-homelab/zaick.epoch,10m)>=5'
+              event_name: 'Sicurezza: più account con UID 0: {{?last(/{HOST.HOST}/zaick.security.uid0)}.fmtnum(0)}'
         - uuid: f77ff44b4e1a480caf3a2b3336f395bc
           key: zaick.security.firewall
           name: Sicurezza · firewall
@@ -2467,6 +2486,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/zaick.security.bad,#3)=0
               manual_close: 'YES'
+              event_name: 'Sicurezza: policy non rispettata: {?last(/{HOST.HOST}/zaick.security.detail)}'
         - uuid: 798365b445664933b62439692af34228
           key: zaick.slow.epoch
           name: Zaick · ultima raccolta estesa
@@ -2498,6 +2518,96 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: '{$ZAICK.SLOW.REQUIRED}=0 or count(/zaick-linux-homelab/zaick.slow.epoch,30m)>=3'
               manual_close: 'YES'
+        - uuid: fdc75b5ae44e45c3b342419443b0961e
+          key: zaick.detail.systemd
+          name: Systemd · quali unità sono fallite
+          tags:
+            - tag: component
+              value: system
+          history: 14d
+          value_type: TEXT
+          type: DEPENDENT
+          master_item:
+            key: vfs.file.contents[/var/lib/zaick-linux/fast.json]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - var d=JSON.parse(value);function cut(a){return a.slice(0,5).join(', ')+(a.length>5?' e altri '+(a.length-5):'');}var u=(d.services||[]).filter(function(x){return x.failed;}).map(function(x){return x.id+(x.why?' ('+x.why+')':'');});return u.length?cut(u):'nessuna unità fallita';
+        - uuid: 892cb4621e15449cb78cd12678829cc6
+          key: zaick.detail.down
+          name: Systemd · quali servizi obbligatori sono fermi
+          tags:
+            - tag: component
+              value: system
+          history: 14d
+          value_type: TEXT
+          type: DEPENDENT
+          master_item:
+            key: vfs.file.contents[/var/lib/zaick-linux/fast.json]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - var d=JSON.parse(value);function cut(a){return a.slice(0,5).join(', ')+(a.length>5?' e altri '+(a.length-5):'');}var u=(d.services||[]).filter(function(x){return x.down;}).map(function(x){return x.id;});return u.length?cut(u):'nessuno fermo';
+        - uuid: 1700171c238346fca00ae06da9c93bba
+          key: zaick.detail.critical
+          name: Log · ultimo evento critico
+          tags:
+            - tag: component
+              value: system
+          history: 14d
+          value_type: TEXT
+          type: DEPENDENT
+          master_item:
+            key: vfs.file.contents[/var/lib/zaick-linux/fast.json]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - var d=JSON.parse(value);function cut(a){return a.slice(0,5).join(', ')+(a.length>5?' e altri '+(a.length-5):'');}var j=d.journal||{};if(!j.critical)return null;var l=String(j.lines||'').split('\n').filter(Boolean),c=l.filter(function(x){return / · Critico · /.test(x);});if(!c.length)c=l.slice(-1);var s=[];c.forEach(function(x){x=x.split(' · ').slice(2).join(' · ');if(x&&s.indexOf(x)<0)s.push(x);});if(!s.length)return j.critical+' eventi, testo non disponibile';return s[0]+(s.length>1?' (+'+(s.length-1)+')':'');
+        - uuid: 409b050ffaba4f2586fa7044125134b3
+          key: zaick.detail.missing
+          name: Salute · quali dati mancano
+          tags:
+            - tag: component
+              value: system
+          history: 14d
+          value_type: TEXT
+          type: DEPENDENT
+          master_item:
+            key: vfs.file.contents[/var/lib/zaick-linux/fast.json]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - 'var d=JSON.parse(value);function cut(a){return a.slice(0,5).join('', '')+(a.length>5?'' e altri ''+(a.length-5):'''');}var m=String((d.health||{}).summary||'''').match(/Mancano: ([^·]+)/);return m?m[1].trim():''nessun dato mancante'';'
+        - uuid: 884d66e1c3114c66a12939e828859351
+          key: zaick.detail.blocked
+          name: Processi · quali sono bloccati
+          tags:
+            - tag: component
+              value: system
+          history: 14d
+          value_type: TEXT
+          type: DEPENDENT
+          master_item:
+            key: vfs.file.contents[/var/lib/zaick-linux/fast.json]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - var d=JSON.parse(value);function cut(a){return a.slice(0,5).join(', ')+(a.length>5?' e altri '+(a.length-5):'');}return (d.process||{}).blocked_names||'nomi non disponibili';
+        - uuid: bb6e29af95d24512849b55cd6c5a505b
+          key: zaick.detail.zombie
+          name: Processi · quali sono zombie
+          tags:
+            - tag: component
+              value: system
+          history: 14d
+          value_type: TEXT
+          type: DEPENDENT
+          master_item:
+            key: vfs.file.contents[/var/lib/zaick-linux/fast.json]
+          preprocessing:
+            - type: JAVASCRIPT
+              parameters:
+                - var d=JSON.parse(value);function cut(a){return a.slice(0,5).join(', ')+(a.length>5?' e altri '+(a.length-5):'');}return (d.process||{}).zombie_names||'nomi non disponibili';
         - uuid: 41c4125d60c54da985055e9d9aa9e54e
           key: vfs.file.contents[/proc/meminfo]
           name: RAM · dati del kernel (grezzi)
@@ -3833,6 +3943,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.net.util["{#IFNAME}"],15m)<{$IF.UTIL.MAX:"{#IFNAME}"}-5
                   manual_close: 'YES'
+                  event_name: 'Rete {#IFNAME}: banda satura al {{?last(/{HOST.HOST}/zaick.net.util["{#IFNAME}"])}.fmtnum(0)}%'
           trigger_prototypes:
             - uuid: 11a120c5dcbd4abfa988d4a69bf4ef41
               expression: |
@@ -4116,6 +4227,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/vfs.dev.util[{#DEVNAME}],15m)<{$ZAICK.DISK.BUSY:"{#DEVNAME}"}-5
                   manual_close: 'YES'
+                  event_name: 'Disco {#DEVNAME}: I/O saturo al {{?last(/{HOST.HOST}/vfs.dev.util[{#DEVNAME}])}.fmtnum(0)}%'
             - uuid: ed4a1016676a4574924a56718df56ea1
               name: Disco {#DEVNAME} · latenza scrittura
               type: CALCULATED
@@ -4213,6 +4325,7 @@ zabbix_export:
                   value: performance
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: max(/zaick-linux-homelab/vfs.dev.read.await[{#DEVNAME}],15m) <= {$VFS.DEV.READ.AWAIT.WARN:"{#DEVNAME}"} and max(/zaick-linux-homelab/vfs.dev.write.await[{#DEVNAME}],15m) <= {$VFS.DEV.WRITE.AWAIT.WARN:"{#DEVNAME}"}
+              event_name: 'Disco {#DEVNAME}: latenza elevata: lettura {{?last(/{HOST.HOST}/vfs.dev.read.await[{#DEVNAME}])}.fmtnum(0)} ms, scrittura {{?last(/{HOST.HOST}/vfs.dev.write.await[{#DEVNAME}])}.fmtnum(0)} ms'
           graph_prototypes:
             - uuid: fa38e97b56e84c57b6ec8979ee851706
               name: Disco {#DEVNAME} · latenza
@@ -4374,6 +4487,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.NFS.ALERT:"{#FSNAME}"}=0 or {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=1 or max(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],15m)<{$ZAICK.NFS.PUSED.MAX:"{#FSNAME}"}-5'
                   manual_close: 'YES'
+                  event_name: 'Mount di rete {#FSNAME}: quasi pieno · {{?last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},pused])}.fmtnum(1)}% usato, liberi {{?(last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},free]))/1073741824}.fmtnum(0)} GB'
                 - uuid: dd3227715b0e48f5b6988d12cc38243b
                   name: 'Filesystem {#FSNAME}: spazio quasi esaurito'
                   expression: '{$ZAICK.FS.ALERT:"{#FSNAME}"}=1 and {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=1 and min(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>={$VFS.FS.PUSED.MAX.CRIT:"{#FSNAME}"} and count(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],700s)>=12 and lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused])-lastclock(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],#12)>600'
@@ -4384,6 +4498,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.FS.ALERT:"{#FSNAME}"}=0 or {$ZAICK.FS.LOCAL:"{#FSTYPE}"}=0 or max(/zaick-linux-homelab/vfs.fs.dependent.size[{#FSNAME},pused],15m)<{$VFS.FS.PUSED.MAX.CRIT:"{#FSNAME}"}-5'
                   manual_close: 'YES'
+                  event_name: 'Filesystem {#FSNAME}: spazio quasi esaurito · {{?last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},pused])}.fmtnum(1)}% usato, liberi {{?(last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},free]))/1073741824}.fmtnum(0)} GB'
             - uuid: 7fb6e955b37d4204a9c33541f7f5cf5c
               name: FS {#FSNAME} · spazio totale
               type: DEPENDENT
@@ -4508,6 +4623,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.fs.inodes[{#FSNAME}],15m)<{$ZAICK.INODES.CRIT:"{#FSNAME}"}-5
                   manual_close: 'YES'
+                  event_name: 'Filesystem {#FSNAME}: inode quasi esauriti: {{?last(/{HOST.HOST}/zaick.fs.inodes[{#FSNAME}])}.fmtnum(0)}%'
             - uuid: 6d5aef2b3ebb4ed2b0c35a7cbb58eabd
               key: zaick.fs.forecast.spazio[{#FSNAME}]
               name: FS {#FSNAME} · giorni all'esaurimento spazio
@@ -4539,6 +4655,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.FS.FORECAST:"{#FSTYPE}"}=0 or {$ZAICK.FS.ALERT:"{#FSNAME}"}=0 or min(/zaick-linux-homelab/zaick.fs.forecast.spazio[{#FSNAME}],#2)>={$ZAICK.FS.DAYS}*1.5'
                   manual_close: 'YES'
+                  event_name: 'Filesystem {#FSNAME}: pieno tra circa {{?last(/{HOST.HOST}/zaick.fs.forecast.spazio[{#FSNAME}])}.fmtnum(1)} giorni · {{?last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},pused])}.fmtnum(1)}% usato, liberi {{?(last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},free]))/1073741824}.fmtnum(0)} GB'
             - uuid: f6dd90e23f374c09930e7533ddb1246b
               key: zaick.fs.forecast.inode[{#FSNAME}]
               name: FS {#FSNAME} · giorni all'esaurimento inode
@@ -4918,6 +5035,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.nfs.timeouts["{#ZID}"],15m)<=0
                   manual_close: 'YES'
+                  event_name: 'NFS {#ZID}: timeout verso il server {?last(/{HOST.HOST}/zaick.nfs.server["{#ZID}"])}'
           graph_prototypes:
             - uuid: d7d820077f684e239e745e31d9cb4a02
               name: NFS {#ZID} · Traffico
@@ -5090,6 +5208,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.SYSTEMD.ALERT:"{#ZID}"}=0 or last(/zaick-linux-homelab/zaick.services.restarts["{#ZID}"])-min(/zaick-linux-homelab/zaick.services.restarts["{#ZID}"],1h)=0'
                   manual_close: 'YES'
+                  event_name: 'Servizio {#ZID}: riavvii ripetuti: {{?last(/{HOST.HOST}/zaick.services.restarts["{#ZID}"])}.fmtnum(0)} in totale'
             - uuid: 706b8033f2fc4f2cbcefe7022e3a7ac0
               key: zaick.services.ram["{#ZID}"]
               name: Servizio {#ZID} · RAM
@@ -5157,6 +5276,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.SYSTEMD.ALERT:"{#ZID}"}=0 or max(/zaick-linux-homelab/zaick.services.failed["{#ZID}"],15m)=0'
                   manual_close: 'YES'
+                  event_name: 'Servizio {#ZID}: fallito: {?last(/{HOST.HOST}/zaick.services.why["{#ZID}"])}'
             - uuid: 6c073986491941ef876d1047cd3dea35
               key: zaick.services.stuck["{#ZID}"]
               name: Servizio {#ZID} · bloccato in avvio/arresto
@@ -5187,6 +5307,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.SYSTEMD.ALERT:"{#ZID}"}=0 or max(/zaick-linux-homelab/zaick.services.stuck["{#ZID}"],15m)=0'
                   manual_close: 'YES'
+                  event_name: 'Servizio {#ZID}: bloccato in avvio/arresto: {?last(/{HOST.HOST}/zaick.services.why["{#ZID}"])}'
             - uuid: d2fba298ab994ae1a99a8a403b220d73
               key: zaick.services.down["{#ZID}"]
               name: Servizio {#ZID} · obbligatorio fermo
@@ -5217,6 +5338,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: '{$ZAICK.SYSTEMD.ALERT:"{#ZID}"}=0 or max(/zaick-linux-homelab/zaick.services.down["{#ZID}"],15m)=0'
                   manual_close: 'YES'
+                  event_name: 'Servizio {#ZID}: obbligatorio fermo: {?last(/{HOST.HOST}/zaick.services.why["{#ZID}"])}'
             - uuid: 7fcfefce3a854fa785dea5d7b94a1ea8
               key: zaick.services.critical["{#ZID}"]
               name: Servizio {#ZID} · obbligatorio
@@ -5237,6 +5359,21 @@ zabbix_export:
                 - type: DISCARD_UNCHANGED_HEARTBEAT
                   parameters:
                     - 1h
+            - uuid: b7f885d1ed834ba19f17f4647fec5229
+              key: zaick.services.why["{#ZID}"]
+              name: Servizio {#ZID} · motivo
+              tags:
+                - tag: component
+                  value: services
+              history: 14d
+              value_type: TEXT
+              type: DEPENDENT
+              master_item:
+                key: zaick.services.raw["{#ZID}"]
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - var x=JSON.parse(value);return x.why||('stato '+x.active+(x.sub?'/'+x.sub:''));
           graph_prototypes:
             - uuid: f0007b80265d44b7bcf48e5c6a9bd616
               name: Servizio {#ZID} · CPU
@@ -5378,6 +5515,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: min(/zaick-linux-homelab/zaick.smart.ok["{#ZID}"],#3)=1
                   manual_close: 'YES'
+                  event_name: 'SMART {#ZID}: disco in errore · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: 117df62172894726980e06fd099c9d5e
               key: zaick.smart.temp["{#ZID}"]
               name: SMART {#ZID} · temperatura
@@ -5442,6 +5580,7 @@ zabbix_export:
                   tags:
                     - tag: scope
                       value: hardware
+                  event_name: 'SMART {#ZID}: usura elevata: {{?last(/{HOST.HOST}/zaick.smart.wear["{#ZID}"])}.fmtnum(0)}% · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: 321e36cdcf9c420baa4b9a98c09c67a6
               key: zaick.smart.reallocated["{#ZID}"]
               name: SMART {#ZID} · settori riallocati
@@ -5470,6 +5609,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.smart.reallocated["{#ZID}"],{$ZAICK.EVENT.QUIET})-min(/zaick-linux-homelab/zaick.smart.reallocated["{#ZID}"],{$ZAICK.EVENT.QUIET})=0
                   manual_close: 'YES'
+                  event_name: 'SMART {#ZID}: nuovi settori riallocati · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: 513d2c7f661c44538eb5c049bee746a8
               key: zaick.smart.pending["{#ZID}"]
               name: SMART {#ZID} · settori in attesa
@@ -5495,6 +5635,7 @@ zabbix_export:
                   tags:
                     - tag: scope
                       value: hardware
+                  event_name: 'SMART {#ZID}: settori in attesa · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: fb2194e9103f4a1a81e5e893f727d875
               key: zaick.smart.uncorrectable["{#ZID}"]
               name: SMART {#ZID} · settori non correggibili
@@ -5520,6 +5661,7 @@ zabbix_export:
                   tags:
                     - tag: scope
                       value: hardware
+                  event_name: 'SMART {#ZID}: settori non correggibili · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: d7d83642d35542649b4c284a7da47f11
               key: zaick.smart.crc["{#ZID}"]
               name: SMART {#ZID} · errori CRC cavo
@@ -5548,6 +5690,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.smart.crc["{#ZID}"],{$ZAICK.EVENT.QUIET})-min(/zaick-linux-homelab/zaick.smart.crc["{#ZID}"],{$ZAICK.EVENT.QUIET})=0
                   manual_close: 'YES'
+                  event_name: 'SMART {#ZID}: nuovi errori CRC (cavo) · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: bc8ad1e01bda43b0a4feee400a7a79fd
               key: zaick.smart.media_errors["{#ZID}"]
               name: SMART {#ZID} · errori supporto
@@ -5576,6 +5719,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.smart.media_errors["{#ZID}"],{$ZAICK.EVENT.QUIET})-min(/zaick-linux-homelab/zaick.smart.media_errors["{#ZID}"],{$ZAICK.EVENT.QUIET})=0
                   manual_close: 'YES'
+                  event_name: 'SMART {#ZID}: nuovi errori del supporto · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: 46373335b9574d21999f242f5bd52bfc
               key: zaick.smart.spare["{#ZID}"]
               name: SMART {#ZID} · riserva disponibile
@@ -5620,6 +5764,7 @@ zabbix_export:
                   tags:
                     - tag: scope
                       value: hardware
+                  event_name: 'SMART {#ZID}: avviso critico · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: ea7708a7a5414108b6aa478ead9ac893
               key: zaick.smart.unsafe["{#ZID}"]
               name: SMART {#ZID} · spegnimenti non sicuri
@@ -5648,6 +5793,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.smart.unsafe["{#ZID}"],{$ZAICK.EVENT.QUIET})-min(/zaick-linux-homelab/zaick.smart.unsafe["{#ZID}"],{$ZAICK.EVENT.QUIET})=0
                   manual_close: 'YES'
+                  event_name: 'SMART {#ZID}: nuovi spegnimenti non sicuri · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
             - uuid: d0bd2a6bff464422b285b718f597bb89
               key: zaick.smart.powercycles["{#ZID}"]
               name: SMART {#ZID} · cicli di accensione
@@ -5665,6 +5811,21 @@ zabbix_export:
                   parameters:
                     - $.powercycles
                   error_handler: DISCARD_VALUE
+            - uuid: ad8dfd054dae462b83591b9e589586fb
+              key: zaick.smart.why["{#ZID}"]
+              name: SMART {#ZID} · motivo
+              tags:
+                - tag: component
+                  value: smart
+              history: 14d
+              value_type: TEXT
+              type: DEPENDENT
+              master_item:
+                key: zaick.smart.raw["{#ZID}"]
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - 'var x=JSON.parse(value);var a=[];[[''pending'',''in attesa''],[''uncorrectable'',''non correggibili''],[''reallocated'',''riallocati''],[''media_errors'',''errori del supporto'']].forEach(function(k){if(x[k[0]]>0)a.push(x[k[0]]+'' ''+k[1]);});return (x.model||''modello sconosciuto'')+(a.length?'' · settori: ''+a.join('', ''):'''');'
           trigger_prototypes:
             - uuid: 09fcf00d33864ca7a9e7a52792d2db4f
               name: 'SMART {#ZID}: temperatura elevata'
@@ -5676,6 +5837,7 @@ zabbix_export:
               recovery_mode: RECOVERY_EXPRESSION
               recovery_expression: (last(/zaick-linux-homelab/zaick.smart.kind["{#ZID}"])="HDD" and max(/zaick-linux-homelab/zaick.smart.temp["{#ZID}"],15m)<{$ZAICK.HDD.TEMP}-5) or (last(/zaick-linux-homelab/zaick.smart.kind["{#ZID}"])<>"HDD" and max(/zaick-linux-homelab/zaick.smart.temp["{#ZID}"],15m)<{$ZAICK.SSD.TEMP}-5)
               manual_close: 'YES'
+              event_name: 'SMART {#ZID}: temperatura elevata: {{?last(/{HOST.HOST}/zaick.smart.temp["{#ZID}"])}.fmtnum(0)} °C · {?last(/{HOST.HOST}/zaick.smart.why["{#ZID}"])}'
           graph_prototypes:
             - uuid: f8f064c3eb2540d697c48eda23ae3c43
               name: SMART {#ZID} · Temperatura
@@ -6000,6 +6162,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: min(/zaick-linux-homelab/zaick.pools.ok["{#ZID}"],#3)=1
                   manual_close: 'YES'
+                  event_name: 'Pool {#ZID}: degradato o in errore: {?last(/{HOST.HOST}/zaick.pools.why["{#ZID}"])}'
             - uuid: dceed24dd9a14afe800b17380d5f72a4
               key: zaick.pools.pused["{#ZID}"]
               name: Pool {#ZID} · spazio usato %
@@ -6092,6 +6255,21 @@ zabbix_export:
                   parameters:
                     - $.detail
                   error_handler: DISCARD_VALUE
+            - uuid: f49eccea4af140d3b8cacd3badcaf948
+              key: zaick.pools.why["{#ZID}"]
+              name: Pool {#ZID} · motivo
+              tags:
+                - tag: component
+                  value: pools
+              history: 14d
+              value_type: TEXT
+              type: DEPENDENT
+              master_item:
+                key: zaick.pools.raw["{#ZID}"]
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - var x=JSON.parse(value);return [x.state,x.detail].filter(Boolean).join(' · ')||'dettagli non disponibili';
           graph_prototypes:
             - uuid: 591873a4c8674a93b973827107f29bc7
               name: Pool {#ZID} · Capacità
@@ -6407,6 +6585,22 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: max(/zaick-linux-homelab/zaick.containers.bad["{#ZID}"],#3)=0
                   manual_close: 'YES'
+                  event_name: 'Container {#ZID}: stato anomalo: {?last(/{HOST.HOST}/zaick.containers.why["{#ZID}"])}'
+            - uuid: 3de0d29dfeba4fdaa7ce83fb21d4a554
+              key: zaick.containers.why["{#ZID}"]
+              name: Container {#ZID} · motivo
+              tags:
+                - tag: component
+                  value: containers
+              history: 14d
+              value_type: TEXT
+              type: DEPENDENT
+              master_item:
+                key: zaick.containers.raw["{#ZID}"]
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - var x=JSON.parse(value);return [x.state,x.health&&x.health!=='none'?x.health:'',x.oom?'memoria esaurita':'',x.restarts?x.restarts+' riavvii':''].filter(Boolean).join(' · ')||'dettagli non disponibili';
           graph_prototypes:
             - uuid: 756bf796fe74471a90187516f01844df
               name: Container {#ZID} · CPU
@@ -6504,6 +6698,7 @@ zabbix_export:
                   tags:
                     - tag: scope
                       value: availability
+                  event_name: 'Backup {#ZID}: troppo vecchio: ultimo riuscito {{?last(/{HOST.HOST}/zaick.backups.age["{#ZID}"])/3600}.fmtnum(0)} ore fa'
             - uuid: 6e916a2985024df49c9bf5e2ea68d3e0
               key: zaick.backups.duration["{#ZID}"]
               name: Backup {#ZID} · durata
@@ -6587,6 +6782,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: min(/zaick-linux-homelab/zaick.backups.ok["{#ZID}"],#3)=1
                   manual_close: 'YES'
+                  event_name: 'Backup {#ZID}: fallito: {?last(/{HOST.HOST}/zaick.backups.why["{#ZID}"])}'
             - uuid: eb70fd143fa84a65ac5ddebe6302c8e5
               key: zaick.backups.detail["{#ZID}"]
               name: Backup {#ZID} · dettagli
@@ -6605,6 +6801,21 @@ zabbix_export:
                   parameters:
                     - $.detail
                   error_handler: DISCARD_VALUE
+            - uuid: 2305d2ed8def451e99b23c47dbd70401
+              key: zaick.backups.why["{#ZID}"]
+              name: Backup {#ZID} · motivo
+              tags:
+                - tag: component
+                  value: backups
+              history: 14d
+              value_type: TEXT
+              type: DEPENDENT
+              master_item:
+                key: zaick.backups.raw["{#ZID}"]
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - var x=JSON.parse(value);return x.detail||'dettagli non disponibili';
           graph_prototypes:
             - uuid: de400791289f474f8b8b94b0ad2ebd3a
               name: Backup {#ZID} · Durata
@@ -6733,6 +6944,7 @@ zabbix_export:
                   recovery_mode: RECOVERY_EXPRESSION
                   recovery_expression: min(/zaick-linux-homelab/zaick.checks.ok["{#ZID}"],#3)=1
                   manual_close: 'YES'
+                  event_name: 'Test {#ZID}: fallito: {?last(/{HOST.HOST}/zaick.checks.why["{#ZID}"])}'
             - uuid: 64b20c6a18d241df934547129f748368
               key: zaick.checks.ms["{#ZID}"]
               name: Test {#ZID} · latenza
@@ -6817,6 +7029,22 @@ zabbix_export:
                   tags:
                     - tag: scope
                       value: availability
+                  event_name: 'Test {#ZID}: certificato in scadenza tra {{?last(/{HOST.HOST}/zaick.checks.days["{#ZID}"])}.fmtnum(0)} giorni'
+            - uuid: c7cac188690b42cd93a96f0e1e678720
+              key: zaick.checks.why["{#ZID}"]
+              name: Test {#ZID} · motivo
+              tags:
+                - tag: component
+                  value: checks
+              history: 14d
+              value_type: TEXT
+              type: DEPENDENT
+              master_item:
+                key: zaick.checks.raw["{#ZID}"]
+              preprocessing:
+                - type: JAVASCRIPT
+                  parameters:
+                    - var x=JSON.parse(value);return x.state||'dettagli non disponibili';
           graph_prototypes:
             - uuid: e10982c8b9da402d96f59b3a97d151e3
               name: Test {#ZID} · Latenza
@@ -15631,6 +15859,7 @@ zabbix_export:
       recovery_mode: RECOVERY_EXPRESSION
       recovery_expression: max(/zaick-linux-homelab/kernel.openfiles,15m)/last(/zaick-linux-homelab/kernel.maxfiles)*100<{$ZAICK.LIMIT.PCT}
       manual_close: 'YES'
+      event_name: 'Kernel: vicino al limite di file aperti: {{?last(/{HOST.HOST}/kernel.openfiles)}.fmtnum(0)} su {{?last(/{HOST.HOST}/kernel.maxfiles)}.fmtnum(0)}'
     - uuid: 7408ffff3b9e40e8808a38006e2d4286
       expression: min(/zaick-linux-homelab/proc.num,5m)/last(/zaick-linux-homelab/kernel.maxproc)*100>={$ZAICK.LIMIT.PCT}
       name: 'Kernel: vicino al limite di processi'
@@ -15642,6 +15871,7 @@ zabbix_export:
       recovery_mode: RECOVERY_EXPRESSION
       recovery_expression: max(/zaick-linux-homelab/proc.num,15m)/last(/zaick-linux-homelab/kernel.maxproc)*100<{$ZAICK.LIMIT.PCT}
       manual_close: 'YES'
+      event_name: 'Kernel: vicino al limite di processi: {{?last(/{HOST.HOST}/proc.num)}.fmtnum(0)} su {{?last(/{HOST.HOST}/kernel.maxproc)}.fmtnum(0)}'
     - uuid: 3f09e03a211e4f149df414286da9eee7
       name: 'Swap: satura'
       expression: min(/zaick-linux-homelab/zaick.swap,#12)>={$ZAICK.SWAP.MAX} and count(/zaick-linux-homelab/zaick.swap,700s)>=12 and lastclock(/zaick-linux-homelab/zaick.swap)-lastclock(/zaick-linux-homelab/zaick.swap,#12)>600 and last(/zaick-linux-homelab/system.swap.size[,total])>0
@@ -15652,6 +15882,7 @@ zabbix_export:
       recovery_mode: RECOVERY_EXPRESSION
       recovery_expression: max(/zaick-linux-homelab/zaick.swap,15m)<{$ZAICK.SWAP.MAX}-5
       manual_close: 'YES'
+      event_name: 'Swap: satura al {{?last(/{HOST.HOST}/zaick.swap)}.fmtnum(0)}%'
   graphs:
     - uuid: c9e105cd13404458852498e50b2f4769
       name: CPU · interrupt e cambi di contesto

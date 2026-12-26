@@ -306,6 +306,42 @@ class Templates(unittest.TestCase):
         fast["shares"] = [{"id": "/srv/nas", "ok": 0, "folders": "/srv/nas/a", "missing": "/srv/nas/a", "pused": 1.0, "used": 1, "total": 100}]
         self.assertIn("manca /srv/nas/a", render("zaick-linux-nas", "shares", fast))
 
+    def test_alarm_titles_have_details(self):
+        import json, shutil, subprocess
+
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("node non disponibile")
+        for name in NAMES:
+            t = yaml.load((ROOT / (name + ".yaml")).read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))["zabbix_export"]["templates"][0]
+            keys = {i["key"] for i in t["items"]} | {p["key"] for r in t["discovery_rules"] for p in r["item_prototypes"]}
+            events = {}
+            for x in [i for i in t["items"]] + [p for r in t["discovery_rules"] for p in r["item_prototypes"]]:
+                for tr in x.get("triggers", []) + x.get("trigger_prototypes", []):
+                    if "event_name" in tr:
+                        events[tr["name"]] = tr["event_name"]
+                        self.assertNotIn("/" + name + "/", tr["event_name"])
+                        for k in re.findall(r"last\(/\{HOST\.HOST\}/([\w.]+(?:\[[^\]]*\])?)\)", tr["event_name"]):
+                            self.assertIn(k, keys, tr["name"])
+            for n in ("Log: eventi critici", "Systemd: unità fallite", "Servizio {#ZID}: fallito", "SMART {#ZID}: settori in attesa", "Mount di rete {#FSNAME}: quasi pieno"):
+                self.assertIn("{?last(", events[n])
+        pre = {i["key"]: i["preprocessing"][-1]["parameters"][0] for i in t["items"] if i["key"].startswith("zaick.detail.")}
+        pre.update({p["key"].split("[")[0]: p["preprocessing"][-1]["parameters"][0] for r in t["discovery_rules"] for p in r["item_prototypes"] if ".why[" in p["key"]})
+
+        def run(key, value):
+            src = "function f(value){" + pre[key] + "}\nprocess.stdout.write(String(f(require('fs').readFileSync(0,'utf8'))));"
+            return subprocess.run([node, "-e", src], input=json.dumps(value), capture_output=True, text=True, check=True).stdout
+
+        units = [{"id": "a.service", "failed": 1, "why": "uscito con errore 1"}, {"id": "b.service", "failed": 1}, {"id": "c.service", "failed": 0}]
+        self.assertEqual(run("zaick.detail.systemd", {"services": units}), "a.service (uscito con errore 1), b.service")
+        log = "26/12 16:00:18 · Critico · Device: /dev/sdx, 8 pending\n26/12 16:00:19 · Errore · altro\n26/12 16:00:19 · Critico · mail · mancante"
+        self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 2, "lines": log}}), "Device: /dev/sdx, 8 pending (+1)")
+        self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 0, "lines": log}}), "null")
+        self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 1, "lines": "26/12 16:00:18 · Disco · I/O error"}}), "I/O error")
+        self.assertEqual(run("zaick.detail.missing", {"health": {"summary": "Mancano: cpu, journal · Servizi 100"}}), "cpu, journal")
+        self.assertEqual(run("zaick.smart.why", {"model": "MODELLO", "pending": 8, "reallocated": 24}), "MODELLO · settori: 8 in attesa, 24 riallocati")
+        self.assertEqual(run("zaick.services.why", {"active": "failed", "sub": "failed"}), "stato failed/failed")
+
 
 if __name__ == "__main__":
     unittest.main()

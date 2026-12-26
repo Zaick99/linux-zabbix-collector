@@ -92,6 +92,16 @@ Installa il collector sul NAS con `--nas`: aggiunge `"role": "nas"` a `/etc/zaic
 
 **Passare da un template all'altro:** importa quello nuovo, poi sull'host scegli **Scollega** (non «Scollega e cancella») per il vecchio e associa il nuovo: le chiavi sono le stesse. I template per VM mantengono il nome tecnico dei precedenti `zaick-linux` e `zaick-linux-homelab`: reimportandoli si aggiornano sul posto. Se avevi personalizzato `{$VFS.FS.PUSED.MAX.CRIT}` per un mount di rete, ora usa `{$ZAICK.NFS.PUSED.MAX}`.
 
+## Avvisi con il dettaglio nel titolo
+
+Il titolo dice subito che cosa è successo, per esempio:
+
+- `Systemd: unità fallite: snmpd.service (uscito con errore 1)`
+- `SMART sdc: settori in attesa · MODELLO · settori: 8 in attesa, 24 riallocati`
+- `Mount di rete /mnt/nas: quasi pieno · 95,2% usato, liberi 690 GB`
+
+Il titolo fotografa il momento in cui l'avviso si apre. Il motivo del guasto di un servizio e i nomi dei processi bloccati richiedono il collector 1.4.0; il resto funziona anche con quello precedente.
+
 ## Comportamento e soglie predefinite
 
 | Controllo | Enterprise | Homelab |

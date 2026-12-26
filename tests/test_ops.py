@@ -427,3 +427,12 @@ class OpsTest(unittest.TestCase):
         self.assertNotIn("esterno", repr(self.calls))
         self.assertFalse(state.is_symlink())
         self.assertEqual(json.loads(target.read_text()), {"cursor": "esterno"})
+
+
+class Reasons(unittest.TestCase):
+    def test_failed_unit_reason(self):
+        import ops
+
+        self.assertEqual(ops._why({"Result": "exit-code", "ExecMainStatus": "203"}), "uscito con errore 203")
+        self.assertEqual(ops._why({"Result": "oom-kill"}), "chiuso per memoria esaurita")
+        self.assertEqual(ops._why({}), "fallito")

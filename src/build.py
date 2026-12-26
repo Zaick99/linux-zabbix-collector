@@ -49,7 +49,7 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
     renew(t)
     renew(e["graphs"])
     renew(e["triggers"])
-    t["vendor"] = {"name": "Zaick", "version": "1.3.0"}
+    t["vendor"] = {"name": "Zaick", "version": "1.4.0"}
     t["name"] = "Linux by Zaick (" + profile.upper() + " · " + kind_name + ")"
     e["template_groups"] = [{"uuid": "ca5770d198df4eb4a838b4c5a039b80f", "name": "Services Custom"}]
     t["groups"] = [{"name": "Services Custom"}]
@@ -614,6 +614,20 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
     scalar('psi',' '.join(k+'_'+str(sec)+':%' for k in ['cpu_some','memory_some','memory_full','io_some','io_full'] for sec in (10,60,300)))
     scalar('maintenance','updates security reboot:bad kernel:s detail:t',slow);scalar('security','uid0 firewall:s mac:s ports:t detail:t bad:bad',slow)
     item('zaick.slow.epoch','Ultimo snapshot esteso','system','unixtime',parent=slow,pre=[jp('$.epoch')])
+    # Dettagli per i titoli degli avvisi: ricavati dai dati già raccolti, senza aggiornare il collector.
+    DETAIL = {
+        'systemd': "var u=(d.services||[]).filter(function(x){return x.failed;}).map(function(x){return x.id+(x.why?' ('+x.why+')':'');});return u.length?cut(u):'nessuna unità fallita';",
+        'down': "var u=(d.services||[]).filter(function(x){return x.down;}).map(function(x){return x.id;});return u.length?cut(u):'nessuno fermo';",
+        # Solo quando ci sono eventi critici: altrimenti resta l'ultimo noto.
+        'critical': "var j=d.journal||{};if(!j.critical)return null;var l=String(j.lines||'').split('\\n').filter(Boolean),c=l.filter(function(x){return / · Critico · /.test(x);});if(!c.length)c=l.slice(-1);"
+                    "var s=[];c.forEach(function(x){x=x.split(' · ').slice(2).join(' · ');if(x&&s.indexOf(x)<0)s.push(x);});if(!s.length)return j.critical+' eventi, testo non disponibile';return s[0]+(s.length>1?' (+'+(s.length-1)+')':'');",
+        'missing': "var m=String((d.health||{}).summary||'').match(/Mancano: ([^·]+)/);return m?m[1].trim():'nessun dato mancante';",
+        'blocked': "return (d.process||{}).blocked_names||'nomi non disponibili';",
+        'zombie': "return (d.process||{}).zombie_names||'nomi non disponibili';",
+    }
+    for k, code in DETAIL.items():
+        item('zaick.detail.'+k, 'Dettaglio · '+k, 'system', '', 'TEXT', fast,
+             [js("var d=JSON.parse(value);function cut(a){return a.slice(0,5).join(', ')+(a.length>5?' e altri '+(a.length-5):'');}"+code)])
     # Protezione da dati mancanti, dipendenze per evitare tempeste.
     off=it['zabbix[host,agent,available]']['triggers'][0]
     for k,tm,label in [('epoch','4m','base'),('slow.epoch','16m','esteso')]:
@@ -623,7 +637,9 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
     def warn(k,title,cond,level='WARNING',scope='availability'):
         kk='zaick.'+k;return trig(it[kk],title,cond.replace('@',ptr(kk)),level,scope,dep=stale)
     warn('health.complete','telemetria incompleta','max(@,4m)=0 and count(@,4m)>=3','WARNING');warn('systemd.down','servizi critici non attivi','min(@,'+('3m' if home else '1m')+')>0','HIGH')
-    warn('systemd.failed','unità systemd fallite','min(@,'+('5m' if home else '1m')+')>0');warn('systemd.state','sistema degradato','count(@,'+('10m' if home else '2m')+',"ne","degradato")=0 and count(@,'+('10m' if home else '2m')+')>='+('9' if home else '2')+' and last(@)="degradato"','INFO')
+    failed_units=warn('systemd.failed','unità systemd fallite','min(@,'+('5m' if home else '1m')+')>0');degraded=warn('systemd.state','sistema degradato','count(@,'+('10m' if home else '2m')+',"ne","degradato")=0 and count(@,'+('10m' if home else '2m')+')>='+('9' if home else '2')+' and last(@)="degradato"','INFO')
+    # Lo stato «degradato» è l'effetto delle unità fallite: un avviso in meno per lo stesso guasto.
+    degraded['dependencies'].append({n:failed_units[n] for n in ('name','expression')})
     for k in ('missing_mounts','missing_nics','missing_devices'):warn(k,'risorse obbligatorie assenti · '+k,'last(@)<>"—"','HIGH')
     warn('cpu_temp','temperatura CPU elevata','min(@,5m)>='+mac('ZAICK.TEMP.CPU',85,95,'Massima temperatura CPU in °C'),'HIGH','hardware')
     for k in ['zombie','blocked']:warn('process.'+k,'processi '+k+' persistenti','min(@,5m)>'+mac('ZAICK.PROC.'+k.upper(),3,10,'Numero di processi '+k))
@@ -690,6 +706,19 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
     ll('containers','Container','state:s health:s restarts cpu:% ram:B pused:% rx:B tx:B read:B write:B oom:bad bad:bad',slow,[('CPU','cpu',False),('RAM','pused',True)])
     ll('backups','Backup','age:sec duration:sec size:B failures ok:ok detail:t',slow,[('Durata','duration',False)])
     ll('checks','Test','kind:s state:t ok:ok ms:ms loss:% jitter:ms days:d',slow,[('Latenza','ms jitter',False)])
+    # Motivo in chiaro per ogni risorsa, usato nei titoli degli avvisi.
+    WHY = {
+        'services': "return x.why||('stato '+x.active+(x.sub?'/'+x.sub:''));",
+        'smart': "var a=[];[['pending','in attesa'],['uncorrectable','non correggibili'],['reallocated','riallocati'],['media_errors','errori del supporto']].forEach(function(k){if(x[k[0]]>0)a.push(x[k[0]]+' '+k[1]);});return (x.model||'modello sconosciuto')+(a.length?' · settori: '+a.join(', '):'');",
+        'pools': "return [x.state,x.detail].filter(Boolean).join(' · ')||'dettagli non disponibili';",
+        'containers': "return [x.state,x.health&&x.health!=='none'?x.health:'',x.oom?'memoria esaurita':'',x.restarts?x.restarts+' riavvii':''].filter(Boolean).join(' · ')||'dettagli non disponibili';",
+        'backups': "return x.detail||'dettagli non disponibili';",
+        'checks': "return x.state||'dettagli non disponibili';",
+    }
+    for fam, code in WHY.items():
+        rule = next(r for r in R if r['key'] == 'zaick.' + fam + '.discovery')
+        item('zaick.' + fam + '.why["{#ZID}"]', fam + ' why', fam, '', 'TEXT', 'zaick.' + fam + '.raw["{#ZID}"]',
+             [js('var x=JSON.parse(value);' + code)], rule=rule)
     graph('Zaick · CPU e memoria',['system.cpu.util','vm.memory.util','zaick.swap'],percent=True)
     graph('Zaick · pressione Linux',['zaick.psi.'+k+'_60' for k in ('cpu_some','memory_some','io_some')],percent=True)
     graph('Zaick · temperatura CPU',['zaick.cpu_temp']);graph('Zaick · salute',['zaick.health.score'],percent=True)
@@ -884,7 +913,9 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
         'zaick.maintenance.kernel':'Aggiornamenti · kernel più recente installato','zaick.maintenance.detail':'Aggiornamenti · stato','zaick.security.uid0':'Sicurezza · account con UID 0',
         'zaick.security.firewall':'Sicurezza · firewall','zaick.security.mac':'Sicurezza · SELinux / AppArmor','zaick.security.ports':'Sicurezza · porte TCP in ascolto',
         'zaick.security.detail':'Sicurezza · dettagli','zaick.security.bad':'Sicurezza · policy violata','zaick.max.fs':'Filesystem · il più pieno %','zaick.max.net':'Rete · interfaccia più carica %',
-        'zaick.max.disk':'Dischi · il più occupato %'}
+        'zaick.max.disk':'Dischi · il più occupato %',
+        'zaick.detail.systemd':'Systemd · quali unità sono fallite','zaick.detail.down':'Systemd · quali servizi obbligatori sono fermi','zaick.detail.critical':'Log · ultimo evento critico',
+        'zaick.detail.missing':'Salute · quali dati mancano','zaick.detail.blocked':'Processi · quali sono bloccati','zaick.detail.zombie':'Processi · quali sono zombie'}
     for res,lab in [('cpu','CPU'),('memory','RAM'),('io','I/O')]:
         for kind,kl in [('some','parziale'),('full','totale')]:
             for sec in (10,60,300):N[f'zaick.psi.{res}_{kind}_{sec}']=f'Pressione · {lab} {kl} {sec} s'
@@ -924,7 +955,7 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
             if k in P:x['name']=P[k]
             elif base in P:x['name']=P[base]
             elif fam in F:
-                lab,fl=F[fam];f=base.split('.')[-1];x['name']=lab+' {#ZID} · '+(fl.get(f) or 'dati (grezzi)')
+                lab,fl=F[fam];f=base.split('.')[-1];x['name']=lab+' {#ZID} · '+('motivo' if f=='why' else fl.get(f) or 'dati (grezzi)')
             else:raise ValueError('nome mancante '+k)
     TN={'Zaick: FS {#FSNAME}: mount di rete quasi pieno':'Mount di rete {#FSNAME}: quasi pieno','Zaick: Condivisa {#ZID}: esito negativo':'Spazio condiviso {#ZID}: cartella non disponibile',
         'Zaick: Condivisa {#ZID}: spazio quasi esaurito':'Spazio condiviso {#ZID}: quasi pieno','Zaick: Condivisa {#ZID}: spazio in esaurimento':'Spazio condiviso {#ZID}: in esaurimento',
@@ -1108,6 +1139,79 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
             continue
         tr["manual_close"] = "YES"
     byname = {tr["name"]: tr for tr in triggers}
+    # Titolo dell'evento con il dettaglio concreto. Il nome del trigger resta fisso.
+    # {HOST.HOST} e non il nome del template: Zabbix non lo riscrive quando associa il template a un host.
+    def V(k):
+        return "{?last(/{HOST.HOST}/" + k + ")}"
+
+    def num(k, d=0):
+        return "{{?last(/{HOST.HOST}/" + k + ")}.fmtnum(" + str(d) + ")}"
+
+    def gb(ex):
+        return "{{?(" + ex + ")/1073741824}.fmtnum(0)} GB"
+
+    def z(k):
+        return "zaick." + k + '["{#ZID}"]'
+
+    fsfree = " · " + num("vfs.fs.dependent.size[{#FSNAME},pused]", 1) + "% usato, liberi " + gb("last(/{HOST.HOST}/vfs.fs.dependent.size[{#FSNAME},free])")
+    shfree = " · " + num(z("shares.pused"), 1) + "% usato, liberi " + gb("last(/{HOST.HOST}/" + z("shares.total") + ")-last(/{HOST.HOST}/" + z("shares.used") + ")")
+    disk = " · " + V(z("smart.why"))
+    EVENT = {
+        "CPU: satura": " al " + num("system.cpu.util") + "%",
+        "RAM: satura": " al " + num("vm.memory.util") + "%",
+        "Swap: satura": " al " + num("zaick.swap") + "%",
+        "CPU: temperatura elevata": ": " + num("zaick.cpu_temp") + " °C",
+        "Sistema: nome host cambiato": " in " + V("system.hostname"),
+        "Filesystem: mount atteso mancante": ": " + V("zaick.missing_mounts"),
+        "Rete: interfaccia attesa mancante": ": " + V("zaick.missing_nics"),
+        "Dischi: disco atteso mancante": ": " + V("zaick.missing_devices"),
+        "Monitoraggio: dati obbligatori incompleti": ": " + V("zaick.detail.missing"),
+        "Systemd: unità fallite": ": " + V("zaick.detail.systemd"),
+        "Systemd: sistema degradato": ": " + V("zaick.detail.systemd"),
+        "Systemd: servizi obbligatori fermi": ": " + V("zaick.detail.down"),
+        "Processi: zombie persistenti": ": " + num("zaick.process.zombie") + " · " + V("zaick.detail.zombie"),
+        "Processi: bloccati in attesa I/O": ": " + num("zaick.process.blocked") + " · " + V("zaick.detail.blocked"),
+        "Log: eventi critici": ": " + V("zaick.detail.critical"),
+        "Sicurezza: accessi falliti ripetuti": ": " + num("zaick.access.recent") + " in 5 minuti · " + V("zaick.access.last"),
+        "Sicurezza: più account con UID 0": ": " + num("zaick.security.uid0"),
+        "Sicurezza: policy non rispettata": ": " + V("zaick.security.detail"),
+        "Kernel: vicino al limite di file aperti": ": " + num("kernel.openfiles") + " su " + num("kernel.maxfiles"),
+        "Kernel: vicino al limite di processi": ": " + num("proc.num") + " su " + num("kernel.maxproc"),
+        "Rete {#IFNAME}: banda satura": " al " + num('zaick.net.util["{#IFNAME}"]') + "%",
+        "Disco {#DEVNAME}: I/O saturo": " al " + num("vfs.dev.util[{#DEVNAME}]") + "%",
+        "Disco {#DEVNAME}: latenza elevata": ": lettura " + num("vfs.dev.read.await[{#DEVNAME}]") + " ms, scrittura " + num("vfs.dev.write.await[{#DEVNAME}]") + " ms",
+        "Mount di rete {#FSNAME}: quasi pieno": fsfree,
+        "Filesystem {#FSNAME}: spazio quasi esaurito": fsfree,
+        "Filesystem {#FSNAME}: spazio in esaurimento": fsfree,
+        "Filesystem {#FSNAME}: inode quasi esauriti": ": " + num("zaick.fs.inodes[{#FSNAME}]") + "%",
+        "Filesystem {#FSNAME}: inode in esaurimento": ": " + num("zaick.fs.inodes[{#FSNAME}]") + "%",
+        "Spazio condiviso {#ZID}: quasi pieno": shfree,
+        "Spazio condiviso {#ZID}: in esaurimento": shfree,
+        "Spazio condiviso {#ZID}: cartella non disponibile": ": " + V(z("shares.missing")),
+        "NFS {#ZID}: timeout verso il server": " " + V(z("nfs.server")),
+        "Servizio {#ZID}: fallito": ": " + V(z("services.why")),
+        "Servizio {#ZID}: bloccato in avvio/arresto": ": " + V(z("services.why")),
+        "Servizio {#ZID}: obbligatorio fermo": ": " + V(z("services.why")),
+        "Servizio {#ZID}: riavvii ripetuti": ": " + num(z("services.restarts")) + " in totale",
+        "SMART {#ZID}: usura elevata": ": " + num(z("smart.wear")) + "%" + disk,
+        "SMART {#ZID}: temperatura elevata": ": " + num(z("smart.temp")) + " °C" + disk,
+        "Pool {#ZID}: degradato o in errore": ": " + V(z("pools.why")),
+        "Container {#ZID}: stato anomalo": ": " + V(z("containers.why")),
+        "Backup {#ZID}: fallito": ": " + V(z("backups.why")),
+        "Backup {#ZID}: troppo vecchio": ": ultimo riuscito {{?last(/{HOST.HOST}/" + z("backups.age") + ")/3600}.fmtnum(0)} ore fa",
+        "Test {#ZID}: fallito": ": " + V(z("checks.why")),
+        "Test {#ZID}: certificato in scadenza": " tra " + num(z("checks.days")) + " giorni",
+    }
+    for n in ("disco in errore", "nuovi settori riallocati", "settori in attesa", "settori non correggibili",
+              "nuovi errori CRC (cavo)", "nuovi errori del supporto", "avviso critico", "nuovi spegnimenti non sicuri"):
+        EVENT["SMART {#ZID}: " + n] = disk
+    for what, fk, pk in (("Filesystem {#FSNAME}", "zaick.fs.forecast.spazio[{#FSNAME}]", fsfree), ("Spazio condiviso {#ZID}", z("shares.forecast"), shfree)):
+        EVENT[what + ": si riempie entro pochi giorni"] = None
+        if what + ": si riempie entro pochi giorni" in byname:
+            byname[what + ": si riempie entro pochi giorni"]["event_name"] = what + ": pieno tra circa " + num(fk, 1) + " giorni" + pk
+    for n, extra in EVENT.items():
+        if extra and n in byname:
+            byname[n]["event_name"] = n + extra
     for d in deps:
         tr = byname[d["name"]]
         d["expression"] = tr["expression"]
