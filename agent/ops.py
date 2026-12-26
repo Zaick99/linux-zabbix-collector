@@ -263,7 +263,8 @@ def _why(props):
     """Motivo leggibile del fallimento di un'unità."""
     result = props.get("Result", "")
     if result == "exit-code":
-        return "uscito con errore " + (props.get("ExecMainStatus") or "?")
+        code = props.get("ExecMainStatus")  # assente per mount e timer
+        return "uscito con errore " + code if code else "comando non riuscito"
     return _RESULTS.get(result, "fallito")
 
 

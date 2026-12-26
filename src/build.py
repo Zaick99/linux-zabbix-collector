@@ -790,7 +790,7 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
         w('gauge',label,x,y,width,4,[ref(k),field('angle',270),field('min','0'),field('max',str(cap)),field('decimal_places',1),field('th_show_arc',1),field('value_arc_size',18),field('empty_color',NA)]+[field('show.'+str(i),v) for i,v in enumerate([2,3,4,5])]+color([c for c in scale if c[0]>=0]))
     def period(ago='48h'):return [field('time_period.from','now-'+ago),field('time_period.to','now')]
     def plot(title,keys,x,y,width=36,h=5):
-        f=period()+[field('legend_statistic',1),field('righty',0),field('legend_columns',min(len(keys),2))]
+        f=period()+[field('legend_statistic',1),field('righty',0),field('legend_columns',min(len(keys),2)),field('legend_lines',len(keys))]
         for i,k in enumerate(keys):
             p='ds.'+str(i)+'.';f.extend([field(p+'color.0',['38BDF8','A78BFA','14B8A6','F59E0B','EC4899','8BBA44'][i]),field(p+'dataset_type',0),ref(k,p+'itemids.0'),field(p+'width',2),field(p+'fill',2 if not i else 0)])
         w('svggraph',title+' · 48 h',x,y,width,h,f)
@@ -810,69 +810,56 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
     cpu='system.cpu.util';mem='vm.memory.util';utc='system.uptime';temp='zaick.cpu_temp';nt='zaick.max.net';ct='zaick.health.complete';hs='zaick.health.score';z='zaick.';env='zaick.environment'
     io='system.cpu.util[,iowait]';psio='zaick.psi.io_some_60'
     traffic=[('Interfaccia * · traffico ricevuto','Ricevuti',5,False),('Interfaccia * · traffico inviato','Inviati',9,True)]
-    page('Panoramica')
-    card('status',0,0,36,3);w('problems','Avvisi aperti · da risolvere',36,0,36,3,[field('show',3),field('show_opdata',1),field('show_timeline',0),field('show_lines',10)])
-    for n_,name in enumerate(['cpu','ram','swap','collector' if vm else 'temp','uptime','updates','services','access']):card(name,(n_%4)*18,3+2*(n_//4),18,2)
-    card('shares' if nas else 'disks',0,7,36,4);card('net',36,7,36,4)
-    if vm:card('logs',0,11,72,3)  # SMART e dischi fisici si leggono sull'host, non nella VM
-    else:card('smart',0,11,36,3);card('logs',36,11,36,3)
-    card('disks' if nas else 'guests',0,14,36,3);card('backups',36,14,36,3)
-    plot('CPU e attesa I/O · 48 ore',[cpu,io],0,17,24);plot('RAM e swap · 48 ore',[mem,'zaick.swap'],24,17,24);pplot('Traffico di rete · 48 ore',traffic,48,17)
-    card('pools',0,22,36,3);card('system',36,22,36,9)
-    pplot('Dischi · lettura e scrittura · 48 ore',[('Disco * · velocità lettura','Lettura',5,False),('Disco * · velocità scrittura','Scrittura',9,True)],0,25,36,6)
-    pplot('Filesystem · spazio usato % · 48 ore',[('FS * · spazio usato %','Spazio',3,False)],0,31,72)
-
-    page('CPU e memoria');top([('cpu',0,0,18,2),('ram',18,0,18,2),('swap',36,0,18,2),('temp',54,0,18,2)],2);row(0,[(utc,'Uptime'),('system.hw.cpu[0,model]','Modello CPU'),('system.cpu.num','vCPU / thread'),('vm.memory.size[total]','RAM totale',None,1)])
-    row(2,[(cpu,'Uso CPU',scale,1),('system.cpu.load[all,avg1]','Carico 1 min',None,2),('system.cpu.load[all,avg5]','Carico 5 min',None,2),('system.cpu.load[all,avg15]','Carico 15 min',None,2),(temp,'Temperatura CPU',scale,1),('zaick.swap','Swap',scale,1)])
-    plot('CPU · ripartizione',[cpu]+['system.cpu.util[,'+k+']' for k in ('user','system','steal','iowait')],0,4);plot('Carico medio',['system.cpu.load[all,avg'+k+']' for k in ('1','5','15')],36,4)
-    plot('RAM e swap',[mem,'zaick.swap'],0,9);plot('Memoria per tipologia',['vm.memory.size['+k+']' for k in ['total','available','cached','buffers']],36,9)
-    plot('Pressione (tempo perso in attesa)',[z+'psi.'+k+'_60' for k in ('cpu_some','memory_some','io_some','io_full','memory_full')],0,14);plot('Temperatura CPU',[temp],36,14)
-    honey('Utilizzo per core','Core * · utilizzo',0,19,72,6);gp('Per core','Core {#ZID} · CPU',25,cols=3)
-    page('Dischi fisici');top([('smart',0,0,72,3)],3);honey('Salute SMART','SMART * · esito',0,0,24,st=ok);honey('Temperatura','SMART * · temperatura',24,0,24);honey('Usura SSD/NVMe','SMART * · usura',48,0,24)
-    honey('Occupazione per disco','Disco * · occupato %',0,5,72,4)
-    gp('Lettura e scrittura',dev['graph_prototypes'][2]['name'],9)
-    pplot('Lettura per disco',[('Disco * · velocità lettura','Lettura',5,False)],0,19,36);pplot('Scrittura per disco',[('Disco * · velocità scrittura','Scrittura',9,False)],36,19,36)
-    pplot('Occupazione % per disco',[('Disco * · occupato %','Occupato',3,False)],0,24,36);pplot('Latenza per disco',[('Disco * · latenza lettura','Lettura',5,False),('Disco * · latenza scrittura','Scrittura',9,False)],36,24,36)
-    gp('Occupazione e coda',dev['graph_prototypes'][3]['name'],29,0,36,2,1);gp('IOPS',dev['graph_prototypes'][1]['name'],29,36,36,2,1)
-    pplot('Temperatura per disco',[('SMART * · temperatura','°C',4,False)],0,34,36);pplot('Usura per disco',[('SMART * · usura','Usura',6,False)],36,34,36)
-    honey('Condivisioni NFS · lettura (vuoto se assenti)','NFS * · lettura',0,39,24,st=None);honey('NFS · scrittura','NFS * · scrittura',24,39,24,st=None);honey('NFS · latenza lettura','NFS * · latenza lettura',48,39,24,st=[(0,G),(20,Y),(50,O),(200,RD)])
-    gp('NFS · traffico','NFS {#ZID} · Traffico',44,0,36,1);gp('NFS · latenza','NFS {#ZID} · Latenza',44,36,36,1)
-    page('Filesystem')
+    # Poche pagine, diverse per tipo di macchina: la prima dice se va tutto bene, le altre spiegano perché.
+    # Tutti gli altri dati restano raccolti e consultabili in Monitoraggio → Dati recenti.
+    remain=[(0,RD),(3,O),(14,Y),(30,G)]
+    def cards(y,*names):
+        for i,n in enumerate(names):card(n,i*(72//len(names)),y,72//len(names),2)
+    def head():
+        card('status',0,0,36,3);w('problems','Avvisi aperti · da risolvere',36,0,36,3,[field('show',3),field('show_opdata',0),field('show_timeline',0),field('show_lines',10)])
+    diskio=[('Disco * · velocità lettura','Lettura',5,False),('Disco * · velocità scrittura','Scrittura',9,True)]
+    page('Panoramica');head()
     if nas:
-        top([('shares',0,0,36,4),('disks',36,0,36,4)],4);honey('Spazio dietro le cartelle esportate','Spazio condiviso * · spazio usato %',0,0,36);honey("Cartelle esportate · giorni all'esaurimento","Spazio condiviso * · giorni all'esaurimento",36,0,36,st=[(0,RD),(3,O),(14,Y),(30,G)]);OFF[0]+=5
-    else:top([('disks',0,0,72,4)],4)
-    honey('Spazio occupato'+(' · dischi (possono riempirsi)' if nas else ''),'FS * · spazio usato %',0,0,st=None if nas else scale);honey('Inode occupati','FS * · inode usati %',36,0)
-    gp('Spazio %',fs['graph_prototypes'][0]['name'],5);gp('Inode %',gino,15)
-    remain=[(0,RD),(3,O),(14,Y),(30,G)];honey('Giorni all\'esaurimento · spazio',"FS * · giorni all'esaurimento spazio",0,25,st=None if nas else remain);honey('Giorni all\'esaurimento · inode',"FS * · giorni all'esaurimento inode",36,25,st=remain)
-    for i,h in enumerate(['24 h','7 giorni','30 giorni']):honey('Crescita · '+h,'FS * · crescita '+h,24*i,30,24,st=None)
-    gp('Ripartizione spazio',fs['graph_prototypes'][1]['name'],35)
-    page('Rete');top([('net',0,0,72,4)],4);honey('Stato link','Interfaccia * · stato link',0,0,24,st=[(0,NA),(1,RD),(4,O),(6,G)]);honey('Velocità link (grigio = non dichiarata)','Interfaccia * · velocità link',24,0,24,st=link);honey('Saturazione banda','Interfaccia * · saturazione banda',48,0,24)
-    honey('Ricevuti','Interfaccia * · traffico ricevuto',0,5,st=None);honey('Inviati','Interfaccia * · traffico inviato',36,5,st=None);gp('Traffico, errori e scarti',net['graph_prototypes'][0]['name'],10);gp('Saturazione per interfaccia',gnet,20)
-    row(30,[(z+'network.'+k,n,st) for k,n,st in [('route','Default route',ok),('CurrEstab','Connessioni TCP',None),('timewait','TIME_WAIT',None),('closewait','CLOSE_WAIT',None),('conntrack','Conntrack',scale),('RetransSegs','Ritrasmissioni/s',None)]])
-    plot('Ritrasmissioni ed errori',[z+'network.'+k for k in ['RetransSegs','AttemptFails','InErrors']],0,32);honey('Test configurati (vuoto se nessuno)','Test * · esito',36,32,st=ok);gp('Test · latenza e jitter','Test {#ZID} · Latenza',37)
-    page('Inventario e GPU');top([('system',0,0,72,9)],9);row(0,[(utc,'Uptime'),('system.boottime','Ultimo avvio'),('agent.version','Versione agent'),('system.sw.arch','Architettura')]);history('zaick.table','Scheda tecnica',0,2,40,11);history('system.uname','Kernel',40,2,32,3,1,'7d');history(z+'inventory.ip','Indirizzi IP',40,5,32,3,1,'7d');history(env,'Ambiente e dati non visibili',40,8,32,5,1,'7d')
-    row(13,[(k,n) for k,n in [(z+'inventory.sockets','Socket'),(z+'inventory.cores','Core'),('system.cpu.num','vCPU / thread'),('vm.memory.size[total]','RAM'),(z+'inventory.gpu_count','GPU dedicate'),(z+'inventory.gpu_models','Modelli GPU'),(z+'inventory.vram','VRAM')]])
-    for i,k in enumerate(['utilizzo','VRAM usata %','temperatura']):honey(['Utilizzo GPU','VRAM usata','Temperatura GPU'][i],'GPU * · '+k,24*i,15,24)
-    gp('Utilizzo GPU e memoria','GPU {#ZID} · GPU e VRAM',20)
-    page('Servizi systemd');top([('services',0,0,72,2)],2);row(0,[(z+'systemd.state','Stato systemd'),(z+'systemd.failed','Unità fallite',bad),(z+'systemd.down','Obbligatori fermi',bad),(z+'systemd.restarts','Riavvii nel minuto')]);honey('Servizi falliti','Servizio * · fallito',0,2,36,7,bad);honey('Servizi obbligatori fermi','Servizio * · obbligatorio fermo',36,2,36,7,bad)
-    honey('CPU per servizio','Servizio * · CPU',0,9,36,7);honey('RAM per servizio','Servizio * · RAM',36,9,36,7,None);gp('CPU per servizio','Unità {#ZID} · CPU',16,cols=3);gp('RAM per servizio','Unità {#ZID} · RAM',26,cols=3);plot('Guasti e riavvii',[z+'systemd.'+k for k in ('failed','down','restarts')],0,36,72)
-    page('Processi');row(0,[(k,n) for k,n in [('proc.num','Processi'),(z+'process.threads','Thread'),('proc.num[,,run]','In esecuzione'),(z+'process.zombie','Zombie'),(z+'process.blocked','Bloccati (attesa I/O)'),(z+'process.sleeping','In attesa')]])
-    for i,(k,n) in enumerate([('cpu','CPU'),('ram','RAM'),('threads','thread'),('read','lettura disco'),('write','scrittura disco')]):history(z+'process.top_'+k,'Top 10 per '+n,36*(i%2),2+7*(i//2),36,7)
-    plot('Zombie e bloccati',[z+'process.zombie',z+'process.blocked'],36,16,36,7);plot('Processi e thread',['proc.num',z+'process.threads'],0,23);plot('Processi creati al secondo',[z+'forks'],36,23)
-    page('Kernel e stabilità');row(0,[(z+'journal.'+k,n,bad) for k,n in [('oom','Memoria esaurita'),('kernel','Errori kernel'),('warning','Avvisi kernel'),('hardware','Hardware'),('storage','Disco'),('crash','Crash'),('critical','Critici')]])
-    plot('Errori kernel, OOM e crash',[z+'journal.'+k for k in ('kernel','warning','oom','crash','hardware')],0,2);plot('Interrupt e cambi di contesto',['system.cpu.intr','system.cpu.switches'],36,2)
-    plot('Pressione I/O totale',[z+'psi.io_full_'+n for n in ('10','60','300')],0,7);plot('Pressione RAM totale',[z+'psi.memory_full_'+n for n in ('10','60','300')],36,7);history(z+'journal.lines','Registro eventi',0,12,72,10,20,'7d')
-    page('Sicurezza');top([('access_list',0,0,72,5)],5);row(0,[(z+'security.uid0','Account UID 0'),(z+'security.firewall','Firewall'),(z+'security.mac','SELinux / AppArmor'),(z+'security.bad','Policy violata',bad)])
-    history(z+'security.ports','Porte TCP in ascolto',0,2);history(z+'security.detail','Dettagli sicurezza',36,2);plot('Accessi falliti · per ora e negli ultimi 5 minuti',[z+'access.hour',z+'access.recent'],0,8);history('vfs.file.cksum[/etc/passwd,sha256]','Impronta /etc/passwd',36,8,36,5,4,'7d');problems(13)
-    page('Manutenzione');top([('updates',0,0,36,2),('collector',36,0,36,2)],2);row(0,[(z+'maintenance.updates','Aggiornamenti'),(z+'maintenance.security','Di sicurezza'),(z+'maintenance.reboot','Riavvio richiesto',bad),('system.sw.packages.get','Pacchetti installati')]);history(z+'maintenance.detail','Stato aggiornamenti',0,2);history(z+'maintenance.kernel','Kernel più recente installato',36,2);row(8,[(z+'epoch','Ultima raccolta base'),(z+'slow.epoch','Ultima raccolta estesa'),(z+'health.coverage','Copertura salute'),(ct,'Dati obbligatori',ok)]);plot('Indice salute e copertura',[hs,z+'health.coverage'],0,10,72);history(z+'health.summary','Diagnosi · storico',0,15,72,8,12)
-    page('Registro errori');top([('logs',0,0,72,3)],3);row(0,[(z+'journal.ok','Lettura log',ok),(z+'journal.total','Eventi letti nel minuto'),(z+'journal.error','Errori servizi',bad),(z+'journal.critical','Critici',bad),(z+'journal.oom','Memoria esaurita',bad),(z+'access.hour','Accessi falliti · ultima ora',bad)])
-    history(z+'journal.summary','Ultimo controllo dei log',0,2,72,2);history(z+'journal.lines','Errori rilevati · ultimi 30 giorni (vuoto = nessun errore)',0,4,72,12,80,'30d')
-    plot('Sistema e applicazioni',[z+'journal.'+k for k in ['error','kernel','warning','oom','service','crash']],0,16);plot('Rete, accessi e dischi',[z+'journal.'+k for k in ['network','auth','storage','hardware']],36,16)
-    page('Problemi');problems(0,h=8);problems(8,h=10,past=True);w('toptriggers','Problemi più frequenti',0,18,72,7)
-    page('RAID, ZFS, Ceph e LVM');top([('pools',0,0,72,3)],3);honey('Salute (ZFS, RAID, Btrfs senza root · LVM e Ceph con --with-hardware)','Pool * · esito',0,0,st=ok);honey('Errori o avvisi','Pool * · errori',36,0,st=bad);honey('Spazio usato','Pool * · spazio usato %',0,5);honey('Metadati','Pool * · metadati %',36,5);honey('Avanzamento scrub/ricostruzione','Pool * · avanzamento',0,10,72,4,None);gp('Spazio e metadati','Pool {#ZID} · Capacità',14)
-    page('Container e VM');top([('guests',0,0,72,3)],3);honey('Stato anomalo (Docker e guest Proxmox in esecuzione)','Container * · anomalia',0,0,st=bad);honey('Memoria esaurita','Container * · memoria esaurita',36,0,st=bad);honey('CPU (% dell\'host)','Container * · CPU',0,5);honey('RAM % del limite','Container * · RAM %',36,5);gp('CPU','Container {#ZID} · CPU',10);gp('RAM','Container {#ZID} · RAM',20)
-    honey('Rete · ricevuti','Container * · traffico ricevuto',0,30,st=None);honey('Rete · inviati','Container * · traffico inviato',36,30,st=None);honey('Disco · lettura','Container * · lettura disco',0,35,st=None);honey('Disco · scrittura','Container * · scrittura disco',36,35,st=None)
-    page('Backup');top([('backups',0,0,72,3)],3);honey('Esito (backup vzdump di Proxmox o file di stato)','Backup * · esito',0,0,st=ok);honey('Età ultimo successo','Backup * · età ultimo successo',36,0,st=None);honey('Dimensione','Backup * · dimensione',0,5,st=None);honey('Errori consecutivi','Backup * · errori consecutivi',36,5,st=bad);gp('Durata','Backup {#ZID} · Durata',10)
+        cards(3,'cpu','ram','temp','uptime')
+        card('shares',0,5,36,4);card('smart',36,5,36,4)
+        pplot('Cartelle condivise · spazio usato %',[('Spazio condiviso * · spazio usato %','Spazio',3,False)],0,9,24);pplot('Dischi · lettura e scrittura',diskio,24,9,24);pplot('Traffico di rete',traffic,48,9,24)
+    elif vm:
+        cards(3,'cpu','ram','services','uptime')
+        card('disks',0,5,36,4);card('net',36,5,36,4)
+        plot('CPU e RAM',[cpu,mem],0,9);pplot('Traffico di rete',traffic,36,9,36)
+    else:
+        cards(3,'cpu','ram','temp','uptime')
+        card('guests',0,5,36,4);card('disks',36,5,36,4)
+        card('smart',0,9,36,3);card('pools',36,9,36,3)
+        plot('CPU e RAM',[cpu,mem],0,12);pplot('Traffico di rete',traffic,36,12,36)
+    if nas:
+        page('Cartelle condivise');card('shares',0,0,36,4);honey("Giorni all'esaurimento","Spazio condiviso * · giorni all'esaurimento",36,0,36,4,st=remain)
+        pplot('Spazio usato %',[('Spazio condiviso * · spazio usato %','Spazio',3,False)],0,4,72)
+        card('disks',0,9,36,4);honey('Crescita dei dischi · 24 ore','FS * · crescita 24 h',36,9,36,4,None)
+    if vm:
+        page('Dischi e cartelle di rete');card('disks',0,0,36,4);honey("Giorni all'esaurimento","FS * · giorni all'esaurimento spazio",36,0,36,4,st=remain)
+        pplot('Spazio usato %',[('FS * · spazio usato %','Spazio',3,False)],0,4);pplot('Lettura e scrittura',diskio,36,4,36)
+        pplot('Cartelle di rete (NFS) · traffico',[('NFS * · lettura','Lettura',5,False),('NFS * · scrittura','Scrittura',9,True)],0,9,36);pplot('Cartelle di rete (NFS) · latenza',[('NFS * · latenza lettura','Lettura',5,False),('NFS * · latenza scrittura','Scrittura',9,False)],36,9,36)
+    else:
+        page('Dischi');card('smart',0,0,36,4);card('pools',36,0,36,4)
+        honey('Temperatura dischi','SMART * · temperatura',0,4,36,3);honey('Occupato %','Disco * · occupato %',36,4,36,3)
+        pplot('Lettura e scrittura',diskio,0,7,36);pplot('Latenza',[('Disco * · latenza lettura','Lettura',5,False),('Disco * · latenza scrittura','Scrittura',9,False)],36,7,36)
+        if not nas:
+            pplot('Spazio usato %',[('FS * · spazio usato %','Spazio',3,False)],0,12,36);honey("Giorni all'esaurimento","FS * · giorni all'esaurimento spazio",36,12,36,5,st=remain)
+    if role=='baremetal':
+        page('VM, container e backup');card('guests',0,0,36,5);card('backups',36,0,36,5)
+        pplot('CPU per VM e container',[('Container * · CPU','CPU',5,False)],0,5,36);pplot('RAM % del limite',[('Container * · RAM %','RAM',9,False)],36,5,36)
+    page('Prestazioni');cards(0,'cpu','ram','swap')
+    plot('CPU',[cpu,io],0,2);plot('RAM e swap',[mem,'zaick.swap'],36,2)
+    plot('Attese (pressione): CPU, RAM, disco',[z+'psi.'+k+'_60' for k in ('cpu_some','memory_some','io_some')],0,7)
+    if vm:pplot('Dischi occupati %',[('Disco * · occupato %','Occupato',3,False)],36,7,36)
+    else:plot('Temperatura CPU',[temp],36,7)
+    history(z+'process.top_cpu','Processi · più CPU',0,12,36,5);history(z+'process.top_ram','Processi · più RAM',36,12,36,5)
+    page('Servizi, log e sicurezza');cards(0,'services','updates','access','collector')
+    if role=='baremetal':card('logs',0,2,72,3)
+    else:card('logs',0,2,36,3);card('guests' if vm else 'backups',36,2,36,3)
+    history(z+'journal.lines','Errori nei log · ultimi 7 giorni',0,5,72,6,30,'7d')
+    card('system',0,11,36,7);card('access_list',36,11,36,7)
 
 
     # Localizzazione: nomi italiani chiari, stessi UUID e chiavi.

@@ -434,5 +434,6 @@ class Reasons(unittest.TestCase):
         import ops
 
         self.assertEqual(ops._why({"Result": "exit-code", "ExecMainStatus": "203"}), "uscito con errore 203")
+        self.assertEqual(ops._why({"Result": "exit-code"}), "comando non riuscito")
         self.assertEqual(ops._why({"Result": "oom-kill"}), "chiuso per memoria esaurita")
         self.assertEqual(ops._why({}), "fallito")

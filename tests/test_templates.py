@@ -78,7 +78,8 @@ class Templates(unittest.TestCase):
                 Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader),
             )["zabbix_export"]["templates"][0]
             pages = t["dashboards"][0]["pages"]
-            self.assertGreaterEqual(len(pages), 16)
+            self.assertIn(len(pages), (4, 5))  # poche pagine, solo l'essenziale
+            self.assertLessEqual(max(int(w["y"]) + int(w["height"]) for w in pages[0]["widgets"]), 17)
             refs = set()
             gnames = {
                 g["name"]
@@ -111,7 +112,7 @@ class Templates(unittest.TestCase):
             self.assertEqual(top[0]["fields"][0]["value"]["key"], "zaick.card.status")
             self.assertEqual(top[1]["type"], "problems")  # problemi aperti accanto allo stato
             keys = {f["value"]["key"] for w in pages[0]["widgets"] for f in w.get("fields", []) if f["type"] == "ITEM"}
-            self.assertLessEqual({"zaick.card." + k for k in ("cpu", "ram", "swap", "uptime", "access")}, keys)
+            self.assertLessEqual({"zaick.card." + k for k in ("cpu", "ram", "uptime")}, keys)
             role = "nas" if "-nas" in name else "baremetal" if "-baremetal" in name else "vm"
             self.assertEqual("zaick.card.shares" in keys, role == "nas")
             self.assertEqual("zaick.card.temp" in keys, role != "vm")
