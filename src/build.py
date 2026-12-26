@@ -838,7 +838,7 @@ for role, home in [(r, h) for r in ROLES for h in (False, True)]:
         card('disks',0,9,36,4);honey('Crescita dei dischi · 24 ore','FS * · crescita 24 h',36,9,36,4,None)
     if vm:
         page('Dischi e cartelle di rete');card('disks',0,0,36,4);honey("Giorni all'esaurimento","FS * · giorni all'esaurimento spazio",36,0,36,4,st=remain)
-        pplot('Spazio usato %',[('FS * · spazio usato %','Spazio',3,False)],0,4);pplot('Lettura e scrittura',diskio,36,4,36)
+        pplot('Spazio usato %',[('FS * · spazio usato %','Spazio',3,False)],0,4,36);pplot('Lettura e scrittura',diskio,36,4,36)
         pplot('Cartelle di rete (NFS) · traffico',[('NFS * · lettura','Lettura',5,False),('NFS * · scrittura','Scrittura',9,True)],0,9,36);pplot('Cartelle di rete (NFS) · latenza',[('NFS * · latenza lettura','Lettura',5,False),('NFS * · latenza scrittura','Scrittura',9,False)],36,9,36)
     else:
         page('Dischi');card('smart',0,0,36,4);card('pools',36,0,36,4)
