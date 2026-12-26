@@ -1,8 +1,38 @@
-<img src="assets/zaick-linux.svg" alt="Icona Zaick Linux: una Z e una spia di stato" width="88" height="88">
+<p align="center">
+  <img src="assets/zaick-linux.svg" alt="Icona Zaick Linux: una Z e una spia di stato" width="88" height="88">
+</p>
 
-# Linux Zabbix Collector
+<h1 align="center">Linux Zabbix Collector</h1>
 
-Collector per host Linux e template per Zabbix 8.0. I profili **Homelab** ed **Enterprise** condividono la dashboard in italiano, ma usano soglie di allarme diverse.
+<p align="center">
+  Collector per host Linux e template per Zabbix 8.0. I profili <b>Homelab</b> ed <b>Enterprise</b> condividono la dashboard in italiano, ma usano soglie di allarme diverse.
+</p>
+
+## Installazione rapida del collector
+
+Sull'host Linux deve essere già installato **Zabbix Agent 2**. Se sei già `root` (es. su Proxmox) togli `sudo`.
+
+**VM e container**
+
+```sh
+curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh
+```
+
+**Host fisici e Proxmox** (aggiunge SMART, temperature dei dischi, LVM e Ceph)
+
+```sh
+curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --with-hardware
+```
+
+Dopo due minuti **controlla che funzioni**:
+
+```sh
+curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --check
+```
+
+Per **aggiornare** rilancia il comando di installazione: la configurazione resta. Per **rimuovere** usa `--uninstall` al posto di `--check`, oppure `--purge` per cancellare anche configurazione e dati locali.
+
+Lo script [`get.sh`](get.sh) scarica il pacchetto dell'ultima release, ne verifica l'hash SHA-256 e avvia `install.sh`. Il collector può leggere i log di sistema (gruppo `systemd-journal`): per non concederlo aggiungi `--no-journal`. Con `--with-hardware` attiva un timer eseguito come root e, su Debian/Ubuntu/Proxmox, installa `smartmontools` se manca, lasciando spento il suo servizio `smartd`.
 
 ### Scarica il template YAML
 
@@ -18,7 +48,7 @@ In Zabbix 8.0 li trovi nel gruppo *Services Custom*, come **Linux by Zaick (ENTE
 ## Scelta e installazione
 
 1. Sull'host Linux configura **Zabbix Agent 2 8.0** in modalità passiva con i soli server/proxy autorizzati, preferibilmente con TLS. Verifica che il servizio giri come `zabbix` e che possa leggere `/var/lib/zaick-linux/{fast,slow}.json`. Il pacchetto non apre porte, non crea utenti, non imposta `Server=` né modifica credenziali o regole di rete.
-2. Estrai lo ZIP su Linux. Servono systemd, Python ≥3.9 in `/usr/bin/python3`, `iproute2` e `util-linux` per i campi avanzati. Dalla cartella estratta, dopo aver esaminato lo script:
+2. Usa l'[installazione rapida](#installazione-rapida-del-collector) oppure, per procedere a mano, scarica ed estrai [`linux-zabbix-collector.tar.gz`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/linux-zabbix-collector.tar.gz). Servono systemd, Python ≥3.9 in `/usr/bin/python3`, `iproute2` e `util-linux` per i campi avanzati. Dalla cartella estratta, dopo aver esaminato lo script:
 
    ```sh
    sudo sh install.sh --with-journal              # VM e container

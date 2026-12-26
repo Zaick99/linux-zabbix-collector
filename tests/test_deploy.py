@@ -10,6 +10,7 @@ class Deployment(unittest.TestCase):
         self.assertTrue(p.exists())
         subprocess.run(["sh", "-n", str(p)], check=True)
         subprocess.run(["sh", "-n", str(ROOT / "uninstall.sh")], check=True)
+        subprocess.run(["sh", "-n", str(ROOT / "get.sh")], check=True)
         for n in ("fast", "slow"):
             t = (ROOT / "agent" / ("zaick-" + n + ".service")).read_text()
             self.assertIn("User=zabbix", t)

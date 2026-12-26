@@ -54,4 +54,4 @@ systemctl enable --now zaick-fast.timer zaick-slow.timer
 if [ "$HARDWARE" = 1 ]; then systemctl enable --now zaick-linux-hardware.timer; systemctl start zaick-linux-hardware.service || true; fi
 systemctl start zaick-slow.service zaick-fast.service
 systemctl is-active zaick-fast.timer zaick-slow.timer
-printf '%s\n' 'Installato. Tra 2 minuti verifica con: sudo sh check.sh'
+printf '%s\n' "Installato. Tra 2 minuti verifica con: ${ZAICK_CHECK:-sudo sh check.sh}"
