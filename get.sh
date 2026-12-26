@@ -1,5 +1,5 @@
 #!/bin/sh
-# Zaick Linux: scarica l'ultima release, ne verifica l'hash e installa il collector.
+# Zaick Linux: downloads the latest release, checks its hash and installs the collector.
 #   curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
@@ -9,23 +9,23 @@ PKG=linux-zabbix-collector.tar.gz
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
 usage() {
- printf '%s\n' "Uso: curl -fsSL $URL/get.sh | sudo sh -s -- [opzioni]" \
-  '  (nessuna)        installa o aggiorna il collector, con lettura dei log di sistema' \
-  '  --with-hardware  aggiunge SMART, temperature dischi, LVM e Ceph (solo host fisici)' \
-  '  --nas            per i NAS: contano le cartelle esportate, non i dischi dati pieni' \
-  '  --no-journal     non concede al collector la lettura dei log di sistema' \
-  '  --check          controlla che la raccolta funzioni' \
-  '  --uninstall      rimuove il collector, conserva configurazione e dati' \
-  '  --purge          rimuove anche configurazione e dati locali'
+ printf '%s\n' "Usage: curl -fsSL $URL/get.sh | sudo sh -s -- [options]" \
+  '  (none)           installs or updates the collector, with system log reading' \
+  '  --with-hardware  adds SMART, disk temperatures, LVM and Ceph (physical hosts only)' \
+  '  --nas            for NAS: the exported folders count, not full data disks' \
+  '  --no-journal     does not let the collector read the system logs' \
+  '  --check          checks that collection works' \
+  '  --uninstall      removes the collector, keeps configuration and data' \
+  '  --purge          also removes configuration and local data'
 }
 
 fetch() {
  if command -v curl >/dev/null; then curl -fsSL --retry 3 -o "$2" "$1"
  elif command -v wget >/dev/null; then wget -qO "$2" "$1"
- else die 'Serve curl o wget'; fi || die "Download non riuscito: $1"
+ else die 'curl or wget is required'; fi || die "Download failed: $1"
 }
 
-# Tutto in una funzione: se il download si interrompe a metà, sh non esegue nulla.
+# Everything in a function: if the download stops halfway, sh runs nothing.
 main() {
  ACTION=install; JOURNAL=--with-journal; HARDWARE=; NAS=
  for arg in "$@"; do
@@ -38,23 +38,23 @@ main() {
    --check) ACTION=check;;
    --uninstall) ACTION=uninstall;;
    --purge) ACTION=purge;;
-   *) usage >&2; die "Opzione sconosciuta: $arg";;
+   *) usage >&2; die "Unknown option: $arg";;
   esac
  done
- [ "$(uname -s)" = Linux ] || die 'Questo script funziona solo su Linux'
- [ "$(id -u)" = 0 ] || die 'Servono i permessi di root: usa sudo sh'
- for c in tar gzip sha256sum; do command -v "$c" >/dev/null || die "Manca il comando $c"; done
+ [ "$(uname -s)" = Linux ] || die 'This script only works on Linux'
+ [ "$(id -u)" = 0 ] || die 'Root permissions are required: use sudo sh'
+ for c in tar gzip sha256sum; do command -v "$c" >/dev/null || die "Command $c is missing"; done
 
  TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT; trap 'exit 1' HUP INT TERM
  cd "$TMP"
  fetch "$URL/$PKG" "$PKG"
  fetch "$URL/SHA256SUMS" SHA256SUMS
- grep " $PKG\$" SHA256SUMS > pkg.sum || die "Hash di $PKG assente in SHA256SUMS"
- sha256sum -c pkg.sum >/dev/null || die 'Hash non corrispondente: pacchetto scartato'
+ grep " $PKG\$" SHA256SUMS > pkg.sum || die "Hash of $PKG missing from SHA256SUMS"
+ sha256sum -c pkg.sum >/dev/null || die 'Hash does not match: package discarded'
  tar -xzf "$PKG" --no-same-owner
  cd linux-zabbix-collector
 
- # Lo stdin è lo script stesso (curl | sh): i comandi figli non devono leggerlo.
+ # stdin is the script itself (curl | sh): child commands must not read it.
  case "$ACTION" in
   install)
    DEBIAN_FRONTEND=noninteractive; export DEBIAN_FRONTEND

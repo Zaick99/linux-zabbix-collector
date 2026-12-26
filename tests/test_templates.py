@@ -78,7 +78,7 @@ class Templates(unittest.TestCase):
                 Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader),
             )["zabbix_export"]["templates"][0]
             pages = t["dashboards"][0]["pages"]
-            self.assertIn(len(pages), (4, 5))  # poche pagine, solo l'essenziale
+            self.assertIn(len(pages), (4, 5))  # few pages, only the essentials
             self.assertLessEqual(max(int(w["y"]) + int(w["height"]) for w in pages[0]["widgets"]), 17)
             refs = set()
             gnames = {
@@ -110,7 +110,7 @@ class Templates(unittest.TestCase):
                         self.assertEqual(fields["time_period.from"], "now-48h")
             top = pages[0]["widgets"][:2]
             self.assertEqual(top[0]["fields"][0]["value"]["key"], "zaick.card.status")
-            self.assertEqual(top[1]["type"], "problems")  # problemi aperti accanto allo stato
+            self.assertEqual(top[1]["type"], "problems")  # open problems next to the status
             keys = {f["value"]["key"] for w in pages[0]["widgets"] for f in w.get("fields", []) if f["type"] == "ITEM"}
             self.assertLessEqual({"zaick.card." + k for k in ("cpu", "ram", "uptime")}, keys)
             role = "nas" if "-nas" in name else "baremetal" if "-baremetal" in name else "vm"
@@ -119,7 +119,7 @@ class Templates(unittest.TestCase):
             self.assertEqual("zaick.card.smart" in keys, role != "vm")
             off = {i["key"] for i in t["items"] if i.get("status") == "DISABLED"}
             self.assertEqual({"zaick.cpu_temp", "zaick.card.temp"} <= off, role == "vm")
-            alarm = next(x for i in t["items"] for x in i.get("triggers", []) if x["name"] == "CPU: temperatura elevata")
+            alarm = next(x for i in t["items"] for x in i.get("triggers", []) if x["name"] == "CPU: high temperature")
             self.assertEqual(alarm.get("status") == "DISABLED", role == "vm")
 
     def test_missing_and_windows(self):
@@ -165,13 +165,13 @@ class Templates(unittest.TestCase):
       self.assertFalse([i['name'] for i in t['items'] if re.search(r'\b(Number of|Free|Total|Interface|Load average)\b',i['name'])])
 
     def test_cards_render_plain_language(self):
-        """Ogni scheda HTML è JavaScript valido e mostra usato/totale, non solo il libero."""
+        """Every HTML card is valid JavaScript and shows used/total, not just the free space."""
         import shutil
         import subprocess
 
         node = shutil.which("node")
         if node is None:
-            self.skipTest("node non disponibile")
+            self.skipTest("node not available")
         t = yaml.load((ROOT / "zaick-linux.yaml").read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
         cards = {i["key"]: i["preprocessing"][0]["parameters"][0] for i in t["zabbix_export"]["templates"][0]["items"]
                  if i["key"].startswith("zaick.card.")}
@@ -184,25 +184,28 @@ class Templates(unittest.TestCase):
 
         mem = "MemTotal: 2097152 kB\nMemFree: 1024 kB\nMemAvailable: 20480 kB\nSwapTotal: 0 kB\nSwapFree: 0 kB\n"
         html = render("zaick.card.ram", mem)
-        self.assertIn("2,0 / 2,0 GB", html)
-        self.assertIn("DC2626", html)  # rosso: RAM piena
-        self.assertIn("Non configurata", render("zaick.card.swap", mem))
-        self.assertIn("Collector non installato", render("zaick.card.temp", '{"missing":1}'))
-        self.assertIn("MONITORAGGIO INCOMPLETO", render("zaick.card.status", '{"missing":1}'))
+        self.assertIn("2.0 / 2.0 GB", html)
+        self.assertIn("DC2626", html)  # red: RAM full
+        self.assertIn("Not configured", render("zaick.card.swap", mem))
+        self.assertIn("Collector not installed", render("zaick.card.temp", '{"missing":1}'))
+        self.assertIn("MONITORING INCOMPLETE", render("zaick.card.status", '{"missing":1}'))
         import time as _t
 
         ok = '{"epoch":%d,"health":{"score":100,"issues":[]}}' % _t.time()
-        self.assertIn("TUTTO A POSTO", render("zaick.card.status", ok))
-        bad = '{"epoch":%d,"health":{"score":40,"issues":[{"level":"crit","text":"Memoria RAM quasi piena (97%%)"}]}}' % _t.time()
-        self.assertIn("Memoria RAM quasi piena (97%)", render("zaick.card.status", bad))
-        self.assertIn("DATI FERMI", render("zaick.card.status", '{"epoch":1000,"health":{}}'))
-        acc = '{"epoch":%d,"access":{"ok":1,"recent":12,"hour":40,"day":41,"last":"20/12 14:38 · utente root da 192.0.2.9 · SSH","top":"192.0.2.9 (SSH) ×41: root"}}' % _t.time()
-        self.assertIn("41 tentativi", render("zaick.card.access", acc))
-        self.assertIn("EA580C", render("zaick.card.access", acc))  # arancione: 40 nell'ultima ora
+        self.assertIn("ALL GOOD", render("zaick.card.status", ok))
+        bad = '{"epoch":%d,"health":{"score":40,"issues":[{"level":"crit","text":"RAM almost full (97%%)"}]}}' % _t.time()
+        self.assertIn("RAM almost full (97%)", render("zaick.card.status", bad))
+        self.assertIn("DATA STALLED", render("zaick.card.status", '{"epoch":1000,"health":{}}'))
+        # Collectors before the translation write the summary in Italian: the card still reads it.
+        old = '{"epoch":%d,"health":{"summary":"Mancano: cpu · Servizi 100"}}' % _t.time()
+        self.assertIn("Missing data: cpu", render("zaick.card.status", old))
+        acc = '{"epoch":%d,"access":{"ok":1,"recent":12,"hour":40,"day":41,"last":"12-20 14:38 · user root from 192.0.2.9 · SSH","top":"192.0.2.9 (SSH) ×41: root"}}' % _t.time()
+        self.assertIn("41 attempts", render("zaick.card.access", acc))
+        self.assertIn("EA580C", render("zaick.card.access", acc))  # orange: 40 in the last hour
         listing = render("zaick.card.access_list", acc)
         self.assertIn("192.0.2.9 (SSH) ×41: root", listing)
-        self.assertIn("Nessuno", render("zaick.card.access", '{"epoch":%d,"access":{"ok":1,"recent":0,"hour":0,"day":0}}' % _t.time()))
-        self.assertIn("aggiorna", render("zaick.card.access_list", '{"epoch":%d}' % _t.time()))
+        self.assertIn("None", render("zaick.card.access", '{"epoch":%d,"access":{"ok":1,"recent":0,"hour":0,"day":0}}' % _t.time()))
+        self.assertIn("update", render("zaick.card.access_list", '{"epoch":%d}' % _t.time()))
         self.assertIn("&lt;script&gt;", render("zaick.card.backups",
                       '{"epoch":%d,"backups":[{"id":"<script>","ok":0,"detail":"x"}]}' % _t.time()))
 
@@ -212,16 +215,16 @@ class Templates(unittest.TestCase):
             protos = {p["key"]: p for r in t["zabbix_export"]["templates"][0]["discovery_rules"] for p in r.get("item_prototypes", [])}
             util = protos["vfs.dev.util[{#DEVNAME}]"]
             self.assertEqual(util["master_item"]["key"], "vfs.file.contents[/sys/block/{#DEVNAME}/stat]")
-            self.assertEqual(util["preprocessing"][0]["parameters"], ["$[9]"])  # io_ticks, non il tempo pesato
+            self.assertEqual(util["preprocessing"][0]["parameters"], ["$[9]"])  # io_ticks, not the weighted time
             self.assertIn("Math.min(100", util["preprocessing"][-1]["parameters"][0])
             fc = protos["zaick.fs.forecast.spazio[{#FSNAME}]"]["trigger_prototypes"][0]
             self.assertIn("{$ZAICK.FS.DAYS}", fc["expression"])
 
     def test_alarms_open_once_until_resolved(self):
-        static = {"Kernel: limite file aperti troppo basso", "Kernel: limite processi troppo basso",
-                  "Sicurezza: più account con UID 0", "SMART {#ZID}: usura elevata", "SMART {#ZID}: settori in attesa",
-                  "SMART {#ZID}: settori non correggibili", "SMART {#ZID}: avviso critico", "Backup {#ZID}: troppo vecchio",
-                  "Test {#ZID}: certificato in scadenza", "Aggiornamenti: di sicurezza disponibili"}
+        static = {"Kernel: open files limit too low", "Kernel: process limit too low",
+                  "Security: more than one account with UID 0", "SMART {#ZID}: high wear", "SMART {#ZID}: pending sectors",
+                  "SMART {#ZID}: uncorrectable sectors", "SMART {#ZID}: critical warning", "Backup {#ZID}: too old",
+                  "Test {#ZID}: certificate expiring", "Updates: security updates available"}
         for name in NAMES:
             text = (ROOT / (name + ".yaml")).read_text()
             self.assertNotRegex(text, r"\{#[A-Z]+\}-5")
@@ -240,12 +243,12 @@ class Templates(unittest.TestCase):
             walk(yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)))
             self.assertGreater(len(found), 50)
             for tr in found:
-                self.assertNotIn("type", tr, tr["name"])  # un solo evento per problema
+                self.assertNotIn("type", tr, tr["name"])  # a single event per problem
                 if tr["name"] in static:
                     continue
                 self.assertIn(tr.get("recovery_mode"), ("RECOVERY_EXPRESSION", "NONE"), tr["name"])
-                if tr["name"] == "Monitoraggio: collector Zaick non installato":
-                    self.assertNotIn("manual_close", tr)  # resta finché il collector non viene installato
+                if tr["name"] == "Monitoring: Zaick collector not installed":
+                    self.assertNotIn("manual_close", tr)  # stays until the collector is installed
                     self.assertEqual(tr["priority"], "WARNING")
                     continue
                 self.assertEqual(tr.get("manual_close"), "YES", tr["name"])
@@ -259,7 +262,7 @@ class Templates(unittest.TestCase):
             macros = {m["macro"]: m["value"] for m in t["macros"]}
             rules = {r["key"]: r for r in t["discovery_rules"]}
             space = {x["name"]: x for p in rules["vfs.fs.get[short]"]["item_prototypes"] for x in p.get("trigger_prototypes", [])}
-            # Dischi dati del NAS senza allarme di spazio, quelli di sistema sì.
+            # NAS data disks have no space alert, the system ones do.
             self.assertEqual(macros["{$ZAICK.FS.ALERT}"], "0" if nas else "1")
             system = [m for m in macros if m.startswith("{$ZAICK.FS.ALERT:regex:")]
             self.assertEqual(len(system), int(nas))
@@ -273,10 +276,10 @@ class Templates(unittest.TestCase):
                 import collector
 
                 self.assertEqual(rx.pattern.replace("(", "(?:"), collector.SYSTEM_MOUNT.pattern)
-            for title in ("spazio quasi esaurito", "si riempie entro pochi giorni"):
+            for title in ("almost out of space", "fills up within a few days"):
                 self.assertIn('{$ZAICK.FS.ALERT:"{#FSNAME}"}=1', space["Filesystem {#FSNAME}: " + title]["expression"])
-            # I mount di rete hanno soglia propria e avvisano prima del 100%.
-            net = space["Mount di rete {#FSNAME}: quasi pieno"]
+            # Network mounts have their own threshold and warn before 100%.
+            net = space["Network mount {#FSNAME}: almost full"]
             self.assertIn('{$ZAICK.FS.LOCAL:"{#FSTYPE}"}=0', net["expression"])
             self.assertIn('{$ZAICK.FS.LOCAL:"{#FSTYPE}"}=1 or', net["recovery_expression"])
             self.assertLess(int(macros["{$ZAICK.NFS.PUSED.MAX}"]), 100)
@@ -285,14 +288,14 @@ class Templates(unittest.TestCase):
             self.assertEqual("zaick.shares.discovery" in rules, nas)
             if nas:
                 titles = {x["name"] for p in rules["zaick.shares.discovery"]["item_prototypes"] for x in p.get("trigger_prototypes", [])}
-                self.assertEqual(titles, {"Spazio condiviso {#ZID}: " + x for x in ("quasi pieno", "in esaurimento", "si riempie entro pochi giorni", "cartella non disponibile")})
+                self.assertEqual(titles, {"Shared space {#ZID}: " + x for x in ("almost full", "running out", "fills up within a few days", "folder unavailable")})
 
     def test_nas_cards_ignore_full_data_disks(self):
         import json, shutil, subprocess, time
 
         node = shutil.which("node")
         if node is None:
-            self.skipTest("node non disponibile")
+            self.skipTest("node not available")
 
         def render(name, key, value):
             t = yaml.load((ROOT / (name + ".yaml")).read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
@@ -309,14 +312,14 @@ class Templates(unittest.TestCase):
         self.assertIn("DC2626", html)
         self.assertIn("/srv/nas/a, /srv/nas/b", html)
         fast["shares"] = [{"id": "/srv/nas", "ok": 0, "folders": "/srv/nas/a", "missing": "/srv/nas/a", "pused": 1.0, "used": 1, "total": 100}]
-        self.assertIn("manca /srv/nas/a", render("zaick-linux-nas", "shares", fast))
+        self.assertIn("missing /srv/nas/a", render("zaick-linux-nas", "shares", fast))
 
     def test_alarm_titles_have_details(self):
         import json, shutil, subprocess
 
         node = shutil.which("node")
         if node is None:
-            self.skipTest("node non disponibile")
+            self.skipTest("node not available")
         for name in NAMES:
             t = yaml.load((ROOT / (name + ".yaml")).read_text(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))["zabbix_export"]["templates"][0]
             keys = {i["key"] for i in t["items"]} | {p["key"] for r in t["discovery_rules"] for p in r["item_prototypes"]}
@@ -328,7 +331,7 @@ class Templates(unittest.TestCase):
                         self.assertNotIn("/" + name + "/", tr["event_name"])
                         for k in re.findall(r"last\(/\{HOST\.HOST\}/([\w.]+(?:\[[^\]]*\])?)\)", tr["event_name"]):
                             self.assertIn(k, keys, tr["name"])
-            for n in ("Log: eventi critici", "Systemd: unità fallite", "Servizio {#ZID}: fallito", "SMART {#ZID}: settori in attesa", "Mount di rete {#FSNAME}: quasi pieno"):
+            for n in ("Logs: critical events", "Systemd: failed units", "Service {#ZID}: failed", "SMART {#ZID}: pending sectors", "Network mount {#FSNAME}: almost full"):
                 self.assertIn("{?last(", events[n])
         pre = {i["key"]: i["preprocessing"][-1]["parameters"][0] for i in t["items"] if i["key"].startswith("zaick.detail.")}
         pre.update({p["key"].split("[")[0]: p["preprocessing"][-1]["parameters"][0] for r in t["discovery_rules"] for p in r["item_prototypes"] if ".why[" in p["key"]})
@@ -337,15 +340,19 @@ class Templates(unittest.TestCase):
             src = "function f(value){" + pre[key] + "}\nprocess.stdout.write(String(f(require('fs').readFileSync(0,'utf8'))));"
             return subprocess.run([node, "-e", src], input=json.dumps(value), capture_output=True, text=True, check=True).stdout
 
-        units = [{"id": "a.service", "failed": 1, "why": "uscito con errore 1"}, {"id": "b.service", "failed": 1}, {"id": "c.service", "failed": 0}]
-        self.assertEqual(run("zaick.detail.systemd", {"services": units}), "a.service (uscito con errore 1), b.service")
-        log = "26/12 16:00:18 · Critico · Device: /dev/sdx, 8 pending\n26/12 16:00:19 · Errore · altro\n26/12 16:00:19 · Critico · mail · mancante"
+        units = [{"id": "a.service", "failed": 1, "why": "exited with error 1"}, {"id": "b.service", "failed": 1}, {"id": "c.service", "failed": 0}]
+        self.assertEqual(run("zaick.detail.systemd", {"services": units}), "a.service (exited with error 1), b.service")
+        log = "12-26 16:00:18 · Critical · Device: /dev/sdx, 8 pending\n12-26 16:00:19 · Error · other\n12-26 16:00:19 · Critical · mail · missing"
         self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 2, "lines": log}}), "Device: /dev/sdx, 8 pending (+1)")
         self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 0, "lines": log}}), "null")
-        self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 1, "lines": "26/12 16:00:18 · Disco · I/O error"}}), "I/O error")
-        self.assertEqual(run("zaick.detail.missing", {"health": {"summary": "Mancano: cpu, journal · Servizi 100"}}), "cpu, journal")
-        self.assertEqual(run("zaick.smart.why", {"model": "MODELLO", "pending": 8, "reallocated": 24}), "MODELLO · settori: 8 in attesa, 24 riallocati")
-        self.assertEqual(run("zaick.services.why", {"active": "failed", "sub": "failed"}), "stato failed/failed")
+        self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 1, "lines": "12-26 16:00:18 · Disk · I/O error"}}), "I/O error")
+        self.assertEqual(run("zaick.detail.missing", {"health": {"summary": "Missing: cpu, journal · Services 100"}}), "cpu, journal")
+        # Lines and summaries from collectors before the translation are still understood.
+        old = "26/12 16:00:18 · Critico · Device: /dev/sdy, 2 pending"
+        self.assertEqual(run("zaick.detail.critical", {"journal": {"critical": 1, "lines": old}}), "Device: /dev/sdy, 2 pending")
+        self.assertEqual(run("zaick.detail.missing", {"health": {"summary": "Mancano: cpu · Servizi 100"}}), "cpu")
+        self.assertEqual(run("zaick.smart.why", {"model": "MODEL", "pending": 8, "reallocated": 24}), "MODEL · sectors: 8 pending, 24 reallocated")
+        self.assertEqual(run("zaick.services.why", {"active": "failed", "sub": "failed"}), "state failed/failed")
 
 
 if __name__ == "__main__":

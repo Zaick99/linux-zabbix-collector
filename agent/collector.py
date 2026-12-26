@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zaick Linux. Eseguire come zabbix, mai come root in produzione."""
+"""Zaick Linux. Run as zabbix, never as root in production."""
 
 import argparse, datetime, json, os, platform, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -24,7 +24,7 @@ def read(p):
 def write(path, d):
     blob = json.dumps(d, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
     if len(blob) > 15000000:
-        raise ValueError("Snapshot troppo grande")
+        raise ValueError("Snapshot too large")
     with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
         f.write(blob)
         f.flush()
@@ -107,7 +107,7 @@ def inventory():
 def basics(config, base):
     inv = inventory()
     d = {"inventory": inv}
-    # In VM e container la temperatura è quella dell'host fisico: la misura lui.
+    # In VMs and containers the temperature belongs to the physical host, which measures it.
     temp = sensor() if inv.get("virt", "none") == "none" else None
     if temp is not None:
         d["cpu_temp"] = temp
@@ -189,7 +189,7 @@ def basics(config, base):
         except OSError:
             continue
     if config.get("role") == "nas":
-        # Sul NAS i dischi dati possono riempirsi: contano quelli di sistema e le cartelle esportate.
+        # On a NAS the data disks may fill up: what counts are the system disks and the exported folders.
         mounts = {k: v for k, v in mounts.items() if SYSTEM_MOUNT.match(k)}
         d["role"] = "nas"
     if mounts:
@@ -262,7 +262,7 @@ def basics(config, base):
     return d
 
 
-# Stesso elenco di {$ZAICK.FS.ALERT} nel template NAS (src/build.py).
+# Same list as {$ZAICK.FS.ALERT} in the NAS template (src/build.py).
 SYSTEM_MOUNT = re.compile(r"^/(?:boot|boot/efi|efi|usr|var|var/log|tmp|opt)?$")
 
 
@@ -271,7 +271,7 @@ def unescape(path):
 
 
 def export_paths(etab, files):
-    """Cartelle esportate via NFS: etab (export attivi), altrimenti /etc/exports e exports.d."""
+    """Folders exported over NFS: etab (active exports), otherwise /etc/exports and exports.d."""
     out = []
     for raw in [etab] if etab.strip() else files:
         for line in raw.replace("\\\n", " ").splitlines():
@@ -298,10 +298,10 @@ def usage(path):
 
 
 def shares(extra=()):
-    """Spazio dietro le cartelle esportate: una voce per filesystem, non per cartella.
+    """Space behind the exported folders: one entry per filesystem, not per folder.
 
-    Più cartelle sullo stesso disco o pool (es. mergerfs) si riempiono insieme: un solo allarme.
-    Una cartella con quota propria ha una dimensione diversa dal suo filesystem e resta a sé.
+    Several folders on the same disk or pool (e.g. mergerfs) fill up together: a single alert.
+    A folder with its own quota has a different size from its filesystem and stays separate.
     """
     files = [text("/etc/exports")]
     files += [text(p) for p in sorted(Path("/etc/exports.d").glob("*.exports"))]
@@ -321,7 +321,7 @@ def shares(extra=()):
             key=len,
             default="/",
         )
-        # Riesportazione di un altro server: statvfs può bloccarsi se quel server non risponde.
+        # Re-export of another server: statvfs may hang if that server does not answer.
         if re.match(r"^(nfs|cifs|smb)", table.get(mount, "")):
             continue
         try:
@@ -332,7 +332,7 @@ def shares(extra=()):
         try:
             space = usage(path)
         except PermissionError:
-            space = whole  # zabbix non può attraversare la cartella: vale il filesystem
+            space = whole  # zabbix cannot traverse the folder: use the filesystem
         except OSError:
             space, ok = whole, 0
         key = path if whole and space.get("total") != whole.get("total") else mount
@@ -352,7 +352,7 @@ def shares(extra=()):
 
 
 def nfs_counters(raw):
-    """Contatori cumulativi per mount NFS da /proc/self/mountstats (leggibile senza root)."""
+    """Cumulative counters per NFS mount from /proc/self/mountstats (readable without root)."""
     out = {}
     current = None
     for line in raw.splitlines():
@@ -395,77 +395,77 @@ def nfs(previous, current, elapsed):
 
 
 _PLAIN = [
-    (r"^RAM (\d+)%$", "Memoria RAM quasi piena ({0}%)"),
-    (r"^CPU (\d+)%$", "Processore al limite ({0}%)"),
-    (r"^filesystem più pieno (\d+)%$", "Disco quasi pieno ({0}%)"),
-    (r"^cartella NFS (.+) non disponibile$", "Cartella condivisa {0} non disponibile"),
-    (r"^spazio condiviso (.+) (\d+)%$", "Spazio condiviso {0} quasi pieno ({1}%)"),
+    (r"^RAM (\d+)%$", "RAM almost full ({0}%)"),
+    (r"^CPU (\d+)%$", "CPU at its limit ({0}%)"),
+    (r"^fullest filesystem (\d+)%$", "Disk almost full ({0}%)"),
+    (r"^NFS folder (.+) unavailable$", "Shared folder {0} unavailable"),
+    (r"^shared space (.+) (\d+)%$", "Shared space {0} almost full ({1}%)"),
     (
-        r"^pressione I/O totale (\d+)%$",
-        "Sistema bloccato in attesa di disco o rete ({0}% del tempo)",
+        r"^I/O full pressure (\d+)%$",
+        "System stalled waiting for disk or network ({0}% of the time)",
     ),
     (
-        r"^pressione I/O (\d+)%$",
-        "Sistema rallentato: aspetta disco o rete ({0}% del tempo)",
+        r"^I/O pressure (\d+)%$",
+        "System slowed down: waiting for disk or network ({0}% of the time)",
     ),
     (
-        r"^pressione CPU (\d+)%$",
-        "Processore sovraccarico: i programmi aspettano ({0}% del tempo)",
+        r"^CPU pressure (\d+)%$",
+        "CPU overloaded: programs are waiting ({0}% of the time)",
     ),
     (
-        r"^pressione RAM(?: totale)? (\d+)%$",
-        "Memoria insufficiente: i programmi aspettano ({0}% del tempo)",
+        r"^RAM(?: full)? pressure (\d+)%$",
+        "Not enough memory: programs are waiting ({0}% of the time)",
     ),
-    (r"^(\d+) unità fallite$", "{0} servizi di sistema non funzionano"),
-    (r"^systemd degradato$", "Alcuni servizi di sistema non sono partiti"),
-    (r"^servizio obbligatorio fermo$", "Un servizio indispensabile è fermo"),
+    (r"^(\d+) failed units$", "{0} system services are not working"),
+    (r"^systemd degraded$", "Some system services did not start"),
+    (r"^required service down$", "An essential service is down"),
     (
-        r"^(\d+) zombie, (\d+) bloccati$",
-        "Programmi bloccati ({0} zombie, {1} in attesa)",
+        r"^(\d+) zombie, (\d+) blocked$",
+        "Stuck programs ({0} zombie, {1} waiting)",
     ),
-    (r"^container (.+) anomalo$", "Container {0} con problemi"),
-    (r"^(\d+) eventi critici nei log$", "Errori gravi nei log ({0})"),
+    (r"^container (.+) unhealthy$", "Container {0} has problems"),
+    (r"^(\d+) critical events in the logs$", "Serious errors in the logs ({0})"),
     (
-        r"^(\d+) memoria esaurita \(OOM\) nei log$",
-        "Memoria esaurita: il sistema ha chiuso un programma",
+        r"^(\d+) out of memory \(OOM\) in the logs$",
+        "Out of memory: the system killed a program",
     ),
-    (r"^(\d+) errori disco nei log$", "Errori del disco nei log ({0})"),
-    (r"^(\d+) errori hardware nei log$", "Errori hardware nei log ({0})"),
-    (r"^(\d+) errori kernel nei log$", "Errori del sistema operativo nei log ({0})"),
-    (r"^(\d+) crash applicazioni nei log$", "Programmi andati in crash ({0})"),
-    (r"^SMART (.+) in errore$", "Disco {0} guasto o in avaria: sostituirlo"),
-    (r"^pool (.+) degradato$", "Archivio dati {0} degradato"),
+    (r"^(\d+) disk errors in the logs$", "Disk errors in the logs ({0})"),
+    (r"^(\d+) hardware errors in the logs$", "Hardware errors in the logs ({0})"),
+    (r"^(\d+) kernel errors in the logs$", "Operating system errors in the logs ({0})"),
+    (r"^(\d+) application crashes in the logs$", "Programs crashed ({0})"),
+    (r"^SMART (.+) failing$", "Disk {0} failed or failing: replace it"),
+    (r"^pool (.+) degraded$", "Storage pool {0} degraded"),
     (
-        r"^NFS (.+): (\d+) timeout verso il server$",
-        "Il NAS non risponde sulla condivisione {0}",
+        r"^NFS (.+): (\d+) timeouts to the server$",
+        "The NAS is not answering on share {0}",
     ),
-    (r"^CPU (\d+) °C$", "Processore molto caldo ({0} °C)"),
-    (r"^GPU (.+) (\d+) °C$", "Scheda video {0} molto calda ({1} °C)"),
-    (r"^disco (.+) (\d+) °C$", "Disco {0} molto caldo ({1} °C)"),
+    (r"^CPU (\d+) °C$", "CPU very hot ({0} °C)"),
+    (r"^GPU (.+) (\d+) °C$", "Graphics card {0} very hot ({1} °C)"),
+    (r"^disk (.+) (\d+) °C$", "Disk {0} very hot ({1} °C)"),
     (
-        r"^nessuna default route$",
-        "Nessun collegamento verso Internet (manca il gateway)",
+        r"^no default route$",
+        "No connection to the Internet (gateway missing)",
     ),
-    (r"^interfaccia attesa mancante: (.+)$", "Scheda di rete {0} sparita"),
-    (r"^mount atteso mancante: (.+)$", "Disco o cartella {0} non montato"),
-    (r"^disco atteso mancante: (.+)$", "Disco {0} sparito"),
+    (r"^expected interface missing: (.+)$", "Network card {0} is gone"),
+    (r"^expected mount missing: (.+)$", "Disk or folder {0} not mounted"),
+    (r"^expected disk missing: (.+)$", "Disk {0} is gone"),
     (
-        r"^filesystem root in sola lettura$",
-        "Disco di sistema in sola lettura: possibile guasto",
+        r"^root filesystem read-only$",
+        "System disk is read-only: possible failure",
     ),
-    (r"^test (.+) fallito$", "Controllo {0} fallito"),
-    (r"^backup (.+) fallito$", "Backup {0} fallito"),
-    (r"^policy di sicurezza violata$", "Regola di sicurezza non rispettata"),
+    (r"^test (.+) failed$", "Check {0} failed"),
+    (r"^backup (.+) failed$", "Backup {0} failed"),
+    (r"^security policy violated$", "Security rule not met"),
     (
-        r"^(\d+) accessi falliti nell'ultima ora$",
-        "Qualcuno prova a entrare: {0} accessi falliti nell'ultima ora",
+        r"^(\d+) failed logins in the last hour$",
+        "Someone is trying to get in: {0} failed logins in the last hour",
     ),
-    (r"^(\d+) account con UID 0$", "{0} utenti con poteri di amministratore"),
+    (r"^(\d+) accounts with UID 0$", "{0} users with administrator powers"),
 ]
 
 
 def plain(reason):
-    """Traduce il motivo tecnico in una frase comprensibile a chiunque."""
+    """Turns the technical reason into a sentence anyone can understand."""
     for pattern, text in _PLAIN:
         m = re.match(pattern, reason)
         if m:
@@ -474,7 +474,7 @@ def plain(reason):
 
 
 def health(f, s, required):
-    """Indice 0-100: ogni gruppo vale il suo controllo peggiore, con il motivo."""
+    """Index 0-100: each group is worth its worst check, with the reason."""
     groups = {}
     failing = []
     notes = []
@@ -497,7 +497,7 @@ def health(f, s, required):
         if x is None:
             return None
         value = next((v for limit, v in limits if x >= limit), 100)
-        return (value, f"pressione {label} {x:.0f}%")
+        return (value, f"{label} pressure {x:.0f}%")
 
     def hot(x, label, warn):
         if x is None:
@@ -516,82 +516,82 @@ def health(f, s, required):
     full = [(25, 40), (10, 60), (5, 80)]
     if sd.get("down"):
         stop = True
-        notes.append("servizio obbligatorio fermo")
+        notes.append("required service down")
     services = [
-        (0, "servizio obbligatorio fermo")
+        (0, "required service down")
         if sd.get("down")
-        else (40, f"{sd.get('failed')} unità fallite")
+        else (40, f"{sd.get('failed')} failed units")
         if sd.get("failed")
-        else (40, "systemd degradato")
+        else (40, "systemd degraded")
         if sd.get("state") == "degraded"
         else (100, "")
         if sd.get("state") == "running"
         else None,
-        (65, f"{p.get('zombie', 0)} zombie, {p.get('blocked', 0)} bloccati")
+        (65, f"{p.get('zombie', 0)} zombie, {p.get('blocked', 0)} blocked")
         if p.get("blocked", 0) > 5 or p.get("zombie", 0) > 5
         else (100, "")
         if "blocked" in p
         else None,
     ]
     services += [
-        (0, f"container {x['id']} anomalo")
+        (0, f"container {x['id']} unhealthy")
         for x in s.get("containers", [])
         if x.get("bad")
     ]
-    rate("servizi", 20, services)
-    storage = [band(f.get("fs"), "filesystem più pieno")]
+    rate("services", 20, services)
+    storage = [band(f.get("fs"), "fullest filesystem")]
     if f.get("readonly"):
-        storage.append((0, "filesystem root in sola lettura"))
+        storage.append((0, "root filesystem read-only"))
     for k, label in (
-        ("missing_mounts", "mount atteso mancante"),
-        ("missing_devices", "disco atteso mancante"),
+        ("missing_mounts", "expected mount missing"),
+        ("missing_devices", "expected disk missing"),
     ):
         if f.get(k, "—") != "—":
             storage.append((0, label + ": " + f[k]))
     for x in f.get("shares", []):
         if not x.get("ok"):
-            storage.append((0, f"cartella NFS {x.get('missing', x['id'])} non disponibile"))
+            storage.append((0, f"NFS folder {x.get('missing', x['id'])} unavailable"))
     for x in f.get("nfs", []):
         if x.get("timeouts"):
             storage.append(
-                (40, f"NFS {x['id']}: {x['timeouts']} timeout verso il server")
+                (40, f"NFS {x['id']}: {x['timeouts']} timeouts to the server")
             )
     for x in s.get("smart", []):
         if "ok" in x:
             storage.append(
-                (100, "") if x["ok"] else (0, f"SMART {x.get('id')} in errore")
+                (100, "") if x["ok"] else (0, f"SMART {x.get('id')} failing")
             )
     for x in s.get("pools", []):
         if "ok" in x:
             storage.append(
-                (100, "") if x["ok"] else (0, f"pool {x.get('id')} degradato")
+                (100, "") if x["ok"] else (0, f"pool {x.get('id')} degraded")
             )
     if any(
-        c and c[0] == 0 and c[1] != "filesystem più pieno 100%" for c in storage[1:]
+        c and c[0] == 0 and c[1] != "fullest filesystem 100%" for c in storage[1:]
     ):
         stop = True
-        notes.append("storage critico")
+        notes.append("storage critical")
     if f.get("role") == "nas":
         storage += [
-            band(x.get("pused"), f"spazio condiviso {x['id']}") for x in f.get("shares", [])
+            band(x.get("pused"), f"shared space {x['id']}") for x in f.get("shares", [])
         ]
     rate("storage", 20, storage)
     kernel = None
     if j.get("ok"):
         kernel = (100, "")
         for key, value, label in (
-            ("kernel", 60, "errori kernel"),
-            ("crash", 60, "crash applicazioni"),
-            ("storage", 40, "errori disco"),
-            ("hardware", 40, "errori hardware"),
-            ("oom", 40, "memoria esaurita (OOM)"),
-            ("critical", 0, "eventi critici"),
+            ("kernel", 60, "kernel errors"),
+            ("crash", 60, "application crashes"),
+            ("storage", 40, "disk errors"),
+            ("hardware", 40, "hardware errors"),
+            ("oom", 40, "out of memory (OOM)"),
+            ("critical", 0, "critical events"),
         ):
             if j.get(key) and value < kernel[0]:
-                kernel = (value, f"{j[key]} {label} nei log")
+                kernel = (value, f"{j[key]} {label} in the logs")
     rate("kernel", 15, [kernel])
     rate(
-        "risorse",
+        "resources",
         15,
         [
             band(f.get("cpu"), "CPU"),
@@ -599,23 +599,23 @@ def health(f, s, required):
             pressure(psi.get("cpu_some_60"), "CPU", some),
             pressure(psi.get("memory_some_60"), "RAM", some),
             pressure(psi.get("io_some_60"), "I/O", some),
-            pressure(psi.get("memory_full_60"), "RAM totale", full),
-            pressure(psi.get("io_full_60"), "I/O totale", full),
+            pressure(psi.get("memory_full_60"), "RAM full", full),
+            pressure(psi.get("io_full_60"), "I/O full", full),
         ],
     )
     network = [
-        ((100, "") if net["route"] else (0, "nessuna default route"))
+        ((100, "") if net["route"] else (0, "no default route"))
         if "route" in net
         else None
     ]
     if f.get("missing_nics", "—") != "—":
-        network.append((0, "interfaccia attesa mancante: " + f["missing_nics"]))
+        network.append((0, "expected interface missing: " + f["missing_nics"]))
     network += [
-        (100, "") if x["ok"] else (0, f"test {x.get('id')} fallito")
+        (100, "") if x["ok"] else (0, f"test {x.get('id')} failed")
         for x in s.get("checks", [])
         if "ok" in x
     ]
-    rate("rete", 10, network)
+    rate("network", 10, network)
     hardware = [hot(f.get("cpu_temp"), "CPU", 85)]
     hardware += [
         hot(x.get("temp"), "GPU " + str(x.get("id")), 85) for x in s.get("gpu", [])
@@ -623,7 +623,7 @@ def health(f, s, required):
     hardware += [
         hot(
             x.get("temp"),
-            "disco " + str(x.get("id")),
+            "disk " + str(x.get("id")),
             50 if x.get("kind") == "HDD" else 70,
         )
         for x in s.get("smart", [])
@@ -637,7 +637,7 @@ def health(f, s, required):
         else None
     )
     rate(
-        "sicurezza",
+        "security",
         5,
         [
             None
@@ -647,13 +647,13 @@ def health(f, s, required):
                 if hour < 10
                 else (
                     (60 if hour < 100 else 30),
-                    f"{hour} accessi falliti nell'ultima ora",
+                    f"{hour} failed logins in the last hour",
                 )
             ),
-            ((0, "policy di sicurezza violata") if sec["bad"] else (100, ""))
+            ((0, "security policy violated") if sec["bad"] else (100, ""))
             if "bad" in sec
             else None,
-            ((0, f"{sec['uid0']} account con UID 0") if sec["uid0"] > 1 else (100, ""))
+            ((0, f"{sec['uid0']} accounts with UID 0") if sec["uid0"] > 1 else (100, ""))
             if "uid0" in sec
             else None,
         ],
@@ -662,7 +662,7 @@ def health(f, s, required):
         "backup",
         5,
         [
-            (100, "") if x["ok"] else (0, f"backup {x.get('id')} fallito")
+            (100, "") if x["ok"] else (0, f"backup {x.get('id')} failed")
             for x in s.get("backups", [])
             if "ok" in x
         ],
@@ -681,7 +681,7 @@ def health(f, s, required):
         )
     ]
     if "memory" not in f or "fs" not in f:
-        missing.append("risorse")
+        missing.append("resources")
     if f.get("errors") or s.get("errors"):
         missing += f.get("errors", []) + s.get("errors", [])
     out = {
@@ -707,23 +707,23 @@ def health(f, s, required):
         issues.append(
             {
                 "level": "info",
-                "text": "Dati mancanti: " + ", ".join(first)
+                "text": "Missing data: " + ", ".join(first)
                 if first
-                else "Primo minuto di raccolta: dati in arrivo",
+                else "First minute of collection: data on the way",
             }
         )
     out["issues"] = issues
     out["summary"] = (
         " · ".join(
-            (["Mancano: " + ", ".join(missing)] if missing else []) + notes + parts
+            (["Missing: " + ", ".join(missing)] if missing else []) + notes + parts
         )
-        or "N/D"
+        or "N/A"
     )
     return out
 
 
 def environment(d, s):
-    """Tipo di macchina e misure che non possono essere viste dall'interno."""
+    """Machine type and measurements that cannot be seen from inside."""
     virt = d.get("inventory", {}).get("virt", "")
     containers = (
         "lxc",
@@ -736,7 +736,7 @@ def environment(d, s):
         "rkt",
     )
     kind = (
-        "Macchina fisica"
+        "Physical machine"
         if virt in ("", "none")
         else "Container " + virt.upper()
         if virt in containers
@@ -744,9 +744,9 @@ def environment(d, s):
     )
     hidden = []
     if "cpu_temp" not in d:
-        hidden.append("temperatura CPU")
+        hidden.append("CPU temperature")
     if not s.get("smart"):
-        hidden.append("SMART e temperatura dischi")
+        hidden.append("SMART and disk temperature")
     speeds = []
     for nic in Path("/sys/class/net").glob("*"):
         if (nic / "device").exists():
@@ -755,15 +755,15 @@ def environment(d, s):
             except ValueError:
                 speeds.append(-1)
     if speeds and max(speeds) <= 0:
-        hidden.append("velocità del link")
+        hidden.append("link speed")
     if not hidden:
-        return kind + " · sensori disponibili"
+        return kind + " · sensors available"
     where = (
-        "si leggono sull'host fisico (es. Proxmox)"
-        if kind != "Macchina fisica"
-        else "servono driver dei sensori o lo snapshot SMART (docs/hardware.md)"
+        "read them on the physical host (e.g. Proxmox)"
+        if kind != "Physical machine"
+        else "sensor drivers or the SMART snapshot are needed (docs/hardware.md)"
     )
-    return kind + " · non visibili: " + ", ".join(hidden) + " · " + where
+    return kind + " · not visible: " + ", ".join(hidden) + " · " + where
 
 
 def main():
@@ -810,7 +810,7 @@ def main():
         up = int(float(text("/proc/uptime").split()[0] or 0))
         days, rest = divmod(up, 86400)
         inv["uptime"] = (
-            f"{days} {'giorno' if days == 1 else 'giorni'}, " if days else ""
+            f"{days} {'day' if days == 1 else 'days'}, " if days else ""
         ) + (f"{rest // 3600} h {rest % 3600 // 60} min")
         for k in ("gpu_count", "gpu_models", "vram"):
             if k in s:
@@ -820,27 +820,27 @@ def main():
                 inv[k + "_gib"] = round(inv[k] / (1024**3), 2)
         fields = [
             ("Host", "host"),
-            ("Sistema operativo", "os"),
-            ("Versione", "version"),
+            ("Operating system", "os"),
+            ("Version", "version"),
             ("Kernel", "kernel"),
-            ("Architettura", "arch"),
-            ("Virtualizzazione", "virt"),
-            ("Produttore", "vendor"),
-            ("Modello", "model"),
+            ("Architecture", "arch"),
+            ("Virtualization", "virt"),
+            ("Vendor", "vendor"),
+            ("Model", "model"),
             ("BIOS", "bios"),
             ("CPU", "cpu"),
             ("Socket", "sockets"),
-            ("Core visibili", "cores"),
+            ("Visible cores", "cores"),
             ("Thread / vCPU", "threads"),
             ("RAM (GiB)", "ram_gib"),
-            ("GPU rilevate", "gpu_count"),
-            ("Modelli GPU", "gpu_models"),
+            ("GPUs detected", "gpu_count"),
+            ("GPU models", "gpu_models"),
             ("VRAM (GiB)", "vram_gib"),
-            ("Indirizzi IP", "ip"),
+            ("IP addresses", "ip"),
             ("Uptime", "uptime"),
         ]
         d["table"] = "\n".join(
-            f"{label:<20}  {inv.get(k, 'N/D')}" for label, k in fields
+            f"{label:<20}  {inv.get(k, 'N/A')}" for label, k in fields
         )
     d.update(epoch=now, errors=errors)
     write(a.dir / (a.mode + ".json"), d)

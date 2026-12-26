@@ -1,8 +1,8 @@
-// sorgente: fast · titolo: Accessi falliti
+// source: fast · title: Failed logins
 var d=JSON.parse(value),a=d.access;
-if(!a)return K('ACCESSI FALLITI','N/D','aggiorna il collector zaick-linux',null,NA,'—');
-if(!a.ok)return K('ACCESSI FALLITI','Non leggibili',E(a.last||'log non leggibili'),null,NA,'—');
+if(!a)return K('FAILED LOGINS','N/A','update the zaick-linux collector',null,NA,'—');
+if(!a.ok)return K('FAILED LOGINS','Not readable',E(a.last||'logs not readable'),null,NA,'—');
 var n=a.day||0,h=a.hour||0,c=h>=50?R:h>=10?O:n>0?Y:G;
-var big=n?(n==1?'1 tentativo':n+' tentativi'):'Nessuno';
-var sub=n?('ultime 24 ore · '+h+' nell\'ultima ora'):'nessun accesso sbagliato nelle ultime 24 ore';
-return K('ACCESSI FALLITI · 24 ORE',big,sub,null,c,c===R?'ATTACCO?':c===O?'ATTENZIONE':n?'DA VEDERE':'OK');
+var big=n?(n==1?'1 attempt':n+' attempts'):'None';
+var sub=n?('last 24 hours · '+h+' in the last hour'):'no wrong logins in the last 24 hours';
+return K('FAILED LOGINS · 24 HOURS',big,sub,null,c,c===R?'ATTACK?':c===O?'WARNING':n?'CHECK':'OK');

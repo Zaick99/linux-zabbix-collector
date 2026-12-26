@@ -1,5 +1,5 @@
 [Unit]
-Description=Zaick Linux - aggiorna hardware ogni cinque minuti
+Description=Zaick Linux - refresh hardware every five minutes
 
 [Timer]
 OnBootSec=1min

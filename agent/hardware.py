@@ -16,7 +16,7 @@ _SNAPSHOT = Path("/run/zaick-linux/hardware.json")
 _SCRUB_DIR = Path("/var/lib/btrfs")
 _CEPH_CONF = (Path("/etc/ceph/ceph.conf"), Path("/etc/pve/ceph.conf"))
 _ROOT_UID = 0
-# Adattatori video emulati o di gestione (BMC): non sono GPU.
+# Emulated or management (BMC) video adapters: they are not GPUs.
 _NOT_GPU_VENDORS = {"0x1234", "0x1af4", "0x1b36", "0x15ad", "0x80ee", "0x1414", "0x1a03", "0x102b", "0x1013"}
 
 
@@ -227,20 +227,20 @@ def _zfs(run):
 
 
 def _ceph(run):
-    """Stato del cluster Ceph: richiede il portachiavi admin, quindi solo nello snapshot root."""
+    """Ceph cluster state: needs the admin keyring, so only in the root snapshot."""
     if not any(p.exists() for p in _CEPH_CONF):
         return []
     data = _json(run("ceph", "health", "detail", "--format", "json"))
     status = data.get("status")
     if status not in ("HEALTH_OK", "HEALTH_WARN", "HEALTH_ERR"):
-        return [_record(id="ceph:cluster", kind="ceph", state="non risponde",
-                        detail="il comando ceph health non ha risposto")]
+        return [_record(id="ceph:cluster", kind="ceph", state="not responding",
+                        detail="the ceph health command did not answer")]
     checks = _obj(data.get("checks"))
     notes = [k + ": " + (_text(_obj(_obj(v).get("summary")).get("message")) or "") for k, v in sorted(checks.items())]
     stats = _obj(_json(run("ceph", "df", "--format", "json")).get("stats"))
     return [_record(id="ceph:cluster", kind="ceph", state=status, ok=int(status != "HEALTH_ERR"),
                     errors=len(checks), pused=_pct(_num(stats.get("total_used_raw_bytes")), _num(stats.get("total_bytes"))),
-                    detail=(" · ".join(notes) or "nessun avviso")[:1024])]
+                    detail=(" · ".join(notes) or "no warnings")[:1024])]
 
 
 def _json(text):
@@ -469,7 +469,7 @@ def _smart(run):
             continue
         vendor = _read(block / "device/vendor") + " " + _read(block / "device/model")
         if re.search(r"(?i)qemu|vbox|virtual|vmware|msft", vendor):
-            continue  # disco virtuale: nessun dato SMART reale
+            continue  # virtual disk: no real SMART data
         data = _json(run("smartctl", "-j", *power, "-i", "-H", "-A", "/dev/" + block.name))
         passed = _obj(data.get("smart_status")).get("passed")
         row = dict(id=block.name, model=_text(data.get("model_name") or data.get("product")),
@@ -482,7 +482,7 @@ def _smart(run):
         else:
             _ata(data, row)
         if row.get("temp") == 0 and row.get("ok") is None:
-            row["temp"] = None  # 0 °C senza esito SMART: valore fittizio del controller
+            row["temp"] = None  # 0 °C without a SMART result: a dummy value from the controller
         row = _record(**row)
         if any(k in row for k in _SMART):
             yield row

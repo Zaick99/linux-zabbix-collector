@@ -1,23 +1,23 @@
-# Zaick Linux: controlli aggiuntivi
+# Zaick Linux: extra checks
 
-`collector.py slow` chiama `extras.collect(config)` ogni 5 minuti come utente `zabbix`. Occorrono Linux e Python ≥ 3.9, senza pacchetti Python aggiuntivi. Copiare `agent/extras.py` accanto a `collector.py` se non è già presente. Non concedere a `zabbix` privilegi, accesso al socket Docker o al gruppo `docker`.
+`collector.py slow` calls `extras.collect(config)` every 5 minutes as the `zabbix` user. It needs Linux and Python ≥ 3.9, with no extra Python packages. Copy `agent/extras.py` next to `collector.py` if it is not there already. Do not give `zabbix` privileges, access to the Docker socket or to the `docker` group.
 
-Senza configurazione si raccolgono solo le informazioni locali disponibili di `maintenance` e `security`: nessun controllo di rete e nessuna esecuzione di Docker. Per disattivare tutto impostare `"enable_extras": false` al livello principale. Per disattivare una singola sezione passare `false` al posto del suo oggetto o elenco. Valori non osservabili, file assenti o non validi e sezioni vuote vengono omessi: **dato assente non significa stato sano né valore zero**.
+With no configuration, only the local information available for `maintenance` and `security` is collected: no network checks and no Docker runs. To turn everything off, set `"enable_extras": false` at the top level. To turn off a single section, pass `false` in place of its object or list. Values that cannot be observed, missing or invalid files and empty sections are left out: **missing data does not mean a healthy state or a zero value**.
 
-## Configurazione
+## Configuration
 
-Integrare la chiave `extras` in `/etc/zaick-linux/config.json` senza sostituire le altre chiavi. Il file deve essere amministrato da root e leggibile, ma non modificabile, da `zabbix`. Gli endpoint sotto sono esempi: tenere soltanto quelli autorizzati. Non sono ammessi comandi, credenziali o URL completi.
+Merge the `extras` key into `/etc/zaick-linux/config.json` without replacing the other keys. The file must be managed by root and readable, but not writable, by `zabbix`. The endpoints below are examples: keep only the ones you are allowed to check. Commands, credentials and full URLs are not accepted.
 
 ```json
 {
   "extras": {
-    "containers": {"file": "docker.json", "max_age": 900, "allow_stopped": ["job-notturno"]},
+    "containers": {"file": "docker.json", "max_age": 900, "allow_stopped": ["nightly-job"]},
     "backups": [
-      {"id": "borg-documenti", "file": "borg.json", "max_age": 93600},
+      {"id": "borg-documents", "file": "borg.json", "max_age": 93600},
       {"id": "pbs-vm", "file": "pbs.json", "max_age": 93600}
     ],
     "checks": [
-      {"id": "nome-locale", "kind": "dns", "host": "localhost"},
+      {"id": "local-name", "kind": "dns", "host": "localhost"},
       {"id": "loopback", "kind": "ping", "host": "127.0.0.1"},
       {"id": "ssh", "kind": "tcp", "host": "127.0.0.1", "port": 22},
       {"id": "app", "kind": "http", "host": "127.0.0.1", "port": 8080, "path": "/ready"},
@@ -30,39 +30,39 @@ Integrare la chiave `extras` in `/etc/zaick-linux/config.json` senza sostituire 
 }
 ```
 
-Gli `id` devono essere stabili e univoci per elenco, da 1 a 128 caratteri in `[-a-zA-Z0-9._:+]`. Il primo ID valido prevale sui duplicati. I nomi Docker devono iniziare con un carattere alfanumerico e non contenere `:` o `+`. Tutti i tempi di validità sono in secondi.
+The `id`s must be stable and unique within each list, 1 to 128 characters from `[-a-zA-Z0-9._:+]`. The first valid ID wins over duplicates. Docker names must start with an alphanumeric character and must not contain `:` or `+`. All validity times are in seconds.
 
-## File di stato
+## Status files
 
-Creare **solo se servono** i file di stato in una directory separata da quella scrivibile dal collector. Come amministratore:
+Create the status files **only if you need them**, in a directory separate from the one the collector can write to. As an administrator:
 
 ```sh
 install -d -o root -g zabbix -m 0750 /var/lib/zaick-linux-status
 ```
 
-Usare file regolari `root:zabbix` con modalità `0640`. Il produttore fidato scrive un temporaneo nella stessa directory e lo rinomina atomicamente sul file definitivo. Non dare a `zabbix` il permesso di scrittura. Il parametro `file` accetta solo nomi semplici `.json`, non percorsi. Sono scartati link simbolici, file scrivibili dal gruppo o da altri e file oltre 1 MiB. Per Docker, aggiornamenti e firewall `max_age` limita l'età del file in base a `mtime`; con un file scaduto la metrica non viene ripubblicata. Sorvegliare anche l'assenza dei dati se il produttore è indispensabile.
+Use regular `root:zabbix` files with mode `0640`. The trusted producer writes a temporary file in the same directory and renames it atomically over the final one. Do not give `zabbix` write permission. The `file` parameter only accepts plain `.json` names, not paths. Symlinks, files writable by the group or by others and files over 1 MiB are discarded. For Docker, updates and firewall, `max_age` limits the file's age based on `mtime`; with an expired file the metric is not published again. Also watch for missing data if the producer is essential.
 
-Pubblicare solo contatori e brevi esiti. `detail` è un testo stampabile di massimo 240 caratteri: **non** copiare log, righe di comando, token, repository, nomi cliente o messaggi grezzi. Il modulo non può riconoscere un segreto inserito nel testo.
+Publish only counters and short results. `detail` is printable text of at most 240 characters: do **not** copy logs, command lines, tokens, repositories, customer names or raw messages. The module cannot recognize a secret put into the text.
 
-### Backup: PBS, Borg, Restic, rsync
+### Backups: PBS, Borg, Restic, rsync
 
-A fine lavoro, anche in caso di errore, far aggiornare all'hook del programma il file configurato, per esempio `borg.json`:
+At the end of the job, even when it fails, have the program's hook update the configured file, for example `borg.json`:
 
 ```json
-{"last_good": 1767225600, "duration": 418.5, "size": 104857600, "failures": 1, "ok": 0, "detail": "Ultima copia non riuscita"}
+{"last_good": 1767225600, "duration": 418.5, "size": 104857600, "failures": 1, "ok": 0, "detail": "Last copy failed"}
 ```
 
-`last_good` è il timestamp Unix intero in secondi dell'ultimo successo, non l'istante dell'ultimo tentativo. Mantenerlo invariato in caso di errore. `age` è calcolato a ogni lettura; un file vecchio **non** viene rimosso dalla raccolta backup. Se `age > max_age`, `ok` diventa `0` anche se l'ultimo lavoro era riuscito. Con soglia ma senza data valida non viene confermato `ok=1`. `duration` viene esportata in secondi interi (senza la parte decimale), `size` in byte, `failures` conta gli errori consecutivi, `ok` è l'esito numerico `1`/`0` del lavoro. Omettere le misure ignote. È il produttore a interpretare esiti e avvisi del proprio strumento: il collector non accede al repository e non verifica il ripristino.
+`last_good` is the integer Unix timestamp, in seconds, of the last success, not the time of the last attempt. Leave it unchanged when the job fails. `age` is computed at every reading; an old file is **not** removed from the backup collection. If `age > max_age`, `ok` becomes `0` even if the last job succeeded. With a threshold but no valid date, `ok=1` is not confirmed. `duration` is exported in whole seconds (without the decimal part), `size` in bytes, `failures` counts consecutive failures, `ok` is the numeric `1`/`0` result of the job. Leave out unknown measurements. The producer is the one that reads the results and warnings of its own tool: the collector does not access the repository and does not test restores.
 
-### Docker: produttore facoltativo e separato
+### Docker: optional, separate producer
 
-Con `"containers": {}` il collector legge `docker.json` (validità predefinita 900 s). È possibile fornire uno snapshot esterno in questo formato:
+With `"containers": {}` the collector reads `docker.json` (default validity 900 s). You can provide an external snapshot in this format:
 
 ```json
 {"containers": [{"id": "api-1", "state": "running", "health": "healthy", "restarts": 2, "cpu": 125.1, "ram": 10485760, "pused": 2.4, "rx": 4000, "tx": 500, "read": 1000, "write": 5000, "oom": 0}]}
 ```
 
-In alternativa, con Docker locale, `/usr/bin/docker`, `/run/docker.sock` e systemd, installare **come amministratore** il produttore fornito. Dalla radice del progetto, dopo aver creato la directory di stato:
+Alternatively, with local Docker, `/usr/bin/docker`, `/run/docker.sock` and systemd, install the bundled producer **as an administrator**. From the project root, after creating the status directory:
 
 ```sh
 install -d -o root -g root -m 0755 /usr/local/lib/zaick-linux
@@ -74,40 +74,40 @@ systemctl start zaick-linux-docker.service
 systemctl status zaick-linux-docker.service --no-pager
 ```
 
-Il servizio isolato viene eseguito da root ogni 5 minuti. L'accesso al socket equivale a privilegi amministrativi: proteggere script, directory e unità da modifiche. Il produttore usa solo comandi Docker fissi, non legge `config.json`, seleziona i campi con `inspect --format` e non salva variabili d'ambiente, etichette o log. Limite: 1024 container; se l'inventario fallisce il file precedente resta fino alla scadenza. Aggiornare anche questa copia di `extras.py` quando si aggiorna il modulo.
+The sandboxed service runs as root every 5 minutes. Access to the socket is equivalent to administrative privileges: protect the script, directory and units from changes. The producer only uses fixed Docker commands, does not read `config.json`, picks the fields with `inspect --format` and does not save environment variables, labels or logs. Limit: 1024 containers; if the inventory fails, the previous file stays until it expires. Update this copy of `extras.py` too when you update the module.
 
-`bad=1` per `unhealthy`, OOM, riavvio o stato diverso da `running`. `allow_stopped` consente solo `exited`, `created` o `paused` per i nomi indicati; non nasconde OOM o riavvii. `health=none` indica assenza di HEALTHCHECK. `oom` indica `State.OOMKilled`, non lo storico degli eventi. `cpu` può superare il 100% su più core. `ram`, rete e I/O sono byte, `pused` è la percentuale di memoria. Le statistiche della CLI sono arrotondate e possono mancare; i contatori cumulativi possono azzerarsi. Un container eliminato scompare: il modulo non dispone di un inventario atteso.
+`bad=1` for `unhealthy`, OOM, a restart or a state other than `running`. `allow_stopped` only allows `exited`, `created` or `paused` for the listed names; it does not hide OOMs or restarts. `health=none` means there is no HEALTHCHECK. `oom` is `State.OOMKilled`, not the event history. `cpu` can go above 100% on several cores. `ram`, network and I/O are bytes, `pused` is the memory percentage. CLI statistics are rounded and can be missing; cumulative counters can reset. A deleted container disappears: the module has no expected inventory.
 
-## Controlli espliciti
+## Explicit checks
 
-Ogni voce restituisce `id`, `kind`, una sintesi `state`, `ok` numerico e le sole misure disponibili. Fino a 16 controlli di rete in parallelo, attesa condivisa di 3 s, timeout socket 1,5 s. Un resolver di sistema bloccato può terminare dopo la scadenza senza trattenere il processo del collector. Usare nomi host ASCII o indirizzi IP senza schema, porta incorporata o identificatore di zona. Le porte sono numeri interi da 1 a 65535.
+Each entry returns `id`, `kind`, a short `state`, a numeric `ok` and only the measurements that are available. Up to 16 network checks in parallel, a shared 3 s wait, 1.5 s socket timeout. A stuck system resolver can finish after the deadline without holding up the collector process. Use ASCII host names or IP addresses without a scheme, embedded port or zone identifier. Ports are integers from 1 to 65535.
 
-| `kind` | Comportamento |
+| `kind` | Behaviour |
 |---|---|
-| `dns` | Risoluzione tramite `getaddrinfo` del sistema, inclusi NSS, cache e `/etc/hosts`. Non interroga un nameserver scelto. |
-| `ping` | Richiede `/usr/bin/ping` compatibile con iputils e già utilizzabile da `zabbix`. Tre richieste, `loss` in %, `ms` RTT medio, `jitter` deviazione riportata da ping. `ok` segue il codice di uscita. Se manca un riepilogo interpretabile il controllo viene omesso. |
-| `tcp` | Connessione alla `port` indicata, senza autenticazione né dati applicativi. |
-| `http` | GET su `path` (default `/`), porta 80, oppure `"https": true` per HTTPS, porta 443. Solo risposte 2xx sono valide. Niente proxy, redirect, query, header personalizzati o lettura del corpo. Percorso semplice fino a 256 caratteri, senza `//` iniziale. Usare endpoint senza effetti collaterali. |
-| `tls` | Handshake diretto, porta 443 predefinita. Verifica nome e catena con le CA di sistema, come HTTPS. Solo dopo verifica positiva restituisce `days`, giorni interi alla scadenza. Nessun STARTTLS. |
-| `process` | Corrispondenza esatta con `/proc/PID/comm`, non con gli argomenti. Scegliere il nome visibile (normalmente entro 15 byte). `state=count=N`, limiti inclusivi, `min` predefinito 1, `max` facoltativo. Visibilità limitata da namespace e `hidepid`; non distingue gli zombie. |
+| `dns` | Resolution through the system's `getaddrinfo`, including NSS, cache and `/etc/hosts`. It does not query a chosen name server. |
+| `ping` | Needs an iputils-compatible `/usr/bin/ping` that `zabbix` can already use. Three requests, `loss` in %, `ms` average RTT, `jitter` the deviation reported by ping. `ok` follows the exit code. If there is no summary that can be parsed, the check is left out. |
+| `tcp` | Connection to the given `port`, with no authentication and no application data. |
+| `http` | GET on `path` (default `/`), port 80, or `"https": true` for HTTPS, port 443. Only 2xx responses are valid. No proxy, redirects, query, custom headers or reading of the body. Plain path up to 256 characters, without a leading `//`. Use endpoints with no side effects. |
+| `tls` | Direct handshake, port 443 by default. Checks the name and the chain against the system CAs, like HTTPS. Only after a successful check does it return `days`, whole days until expiry. No STARTTLS. |
+| `process` | Exact match against `/proc/PID/comm`, not the arguments. Pick the visible name (usually within 15 bytes). `state=count=N`, inclusive limits, `min` defaults to 1, `max` optional. Visibility is limited by namespaces and `hidepid`; it does not tell zombies apart. |
 
-Per DNS, TCP, HTTP e TLS `ms` misura il tempo trascorso, compresa l'eventuale risoluzione. Errori di connessione o certificato danno `ok=0`; non si esportano i testi ricevuti dall'endpoint.
+For DNS, TCP, HTTP and TLS, `ms` measures the elapsed time, including any resolution. Connection or certificate errors give `ok=0`; text received from the endpoint is not exported.
 
-## Manutenzione e sicurezza
+## Maintenance and security
 
-- `maintenance` legge `updates.json` (validità 86400 s), per esempio `{"updates": 12, "security": 3, "reboot": 0, "detail": "Controllo pacchetti completato"}`. Far produrre i conteggi al sistema di gestione pacchetti dopo un controllo riuscito; `security` è il numero di aggiornamenti di sicurezza. Senza `file` esplicito né JSON utilizzabile si tenta il riepilogo inglese riconosciuto in `/var/lib/update-notifier/updates-available`. Non si aggiornano indici né si installano pacchetti.
-- `/run/reboot-required` impone `reboot=1`. Su Debian e derivate la sua assenza vale `0` se non c'è un valore esterno. Non dimostra che ogni componente sia aggiornato. `kernel` è la versione più alta tra le immagini `/boot/vmlinuz-*` leggibili per nome, con ordinamento naturale: non necessariamente il kernel avviato o quello scelto al prossimo boot. Varianti e versioni preliminari possono richiedere confronto manuale.
-- `security.uid0` conta gli account locali con UID zero in `/etc/passwd`, non gli account remoti. `mac` riporta SELinux enforcing/permissive oppure AppArmor enabled/disabled da sysfs, non la copertura dei profili. `ports` riassume fino a 64 porte TCP in ascolto nel namespace corrente, incluse quelle locali, senza indirizzi o processi. Non include UDP e non misura la raggiungibilità dall'esterno. Se una tabella supera 65536 righe il dato è omesso.
-- `firewall.json` (validità 900 s), ad esempio `{"firewall": "active", "detail": "Controllo nftables"}`, deve provenire da una verifica amministrativa affidabile. Valori ammessi: `active`, `inactive`. Non dedurre lo stato da un pacchetto installato; il collector non legge né modifica regole.
-- In `security.policy` sono facoltativi `max_uid0`, `require_mac`, `require_firewall` e `allowed_tcp` (elenco di porte consentite, non richieste; `[]` vieta ogni ascolto TCP). `require_mac` richiede SELinux enforcing o AppArmor abilitato. Una violazione certa produce `bad=1`; `bad=0` solo se tutte le condizioni attive sono verificabili e soddisfatte. In assenza di regole attive o con dati insufficienti e nessuna violazione nota `bad` viene omesso.
+- `maintenance` reads `updates.json` (validity 86400 s), for example `{"updates": 12, "security": 3, "reboot": 0, "detail": "Package check completed"}`. Have the package management system produce the counts after a successful check; `security` is the number of security updates. With no explicit `file` and no usable JSON, it tries the recognized English summary in `/var/lib/update-notifier/updates-available`. It never refreshes indexes or installs packages.
+- `/run/reboot-required` forces `reboot=1`. On Debian and derivatives its absence counts as `0` when there is no external value. It does not prove that every component is up to date. `kernel` is the highest version among the `/boot/vmlinuz-*` images readable by name, with natural sorting: not necessarily the running kernel or the one picked at the next boot. Variants and pre-release versions may need a manual comparison.
+- `security.uid0` counts the local accounts with UID zero in `/etc/passwd`, not remote accounts. `mac` reports SELinux enforcing/permissive or AppArmor enabled/disabled from sysfs, not profile coverage. `ports` sums up to 64 TCP ports listening in the current namespace, local ones included, without addresses or processes. It does not include UDP and does not measure reachability from outside. If a table goes over 65536 lines the value is left out.
+- `firewall.json` (validity 900 s), for example `{"firewall": "active", "detail": "nftables check"}`, must come from a reliable administrative check. Allowed values: `active`, `inactive`. Do not infer the state from an installed package; the collector neither reads nor changes rules.
+- In `security.policy`, `max_uid0`, `require_mac`, `require_firewall` and `allowed_tcp` (list of allowed ports, not required ones; `[]` forbids any TCP listener) are optional. `require_mac` needs SELinux enforcing or AppArmor enabled. A certain violation gives `bad=1`; `bad=0` only if all the active conditions can be checked and are met. With no active rules, or with too little data and no known violation, `bad` is left out.
 
-## Verifica
+## Checks
 
-Dalla radice del progetto:
+From the project root:
 
 ```sh
 python3 -B -m unittest discover -s tests -p test_extras.py -v
 systemd-analyze verify agent/zaick-linux-docker.service agent/zaick-linux-docker.timer
 ```
 
-Le prove usano file temporanei e servizi su loopback, senza interrogare Docker reale. Per le prove facoltative ICMP e TLS servono rispettivamente iputils e il comando `openssl`. Dopo l'installazione verificare come `zabbix` le sezioni in `slow.json` e il campo `errors`; un produttore esterno assente non causa un errore globale.
+The tests use temporary files and services on loopback, without querying a real Docker. The optional ICMP and TLS tests need iputils and the `openssl` command respectively. After installing, check as `zabbix` the sections in `slow.json` and the `errors` field; a missing external producer does not cause a global error.

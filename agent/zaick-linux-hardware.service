@@ -1,5 +1,5 @@
 [Unit]
-Description=Zaick Linux - snapshot SMART, pool, LVM e Ceph
+Description=Zaick Linux - SMART, pool, LVM and Ceph snapshot
 
 [Service]
 Type=oneshot

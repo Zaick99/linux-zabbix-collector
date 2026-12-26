@@ -1,214 +1,219 @@
 <p align="center">
-  <img src="assets/zaick-linux.svg" alt="Icona Zaick Linux: una Z e una spia di stato" width="88" height="88">
+  <img src="assets/zaick-linux.svg" alt="Zaick Linux icon: a Z and a status light" width="88" height="88">
 </p>
 
 <h1 align="center">Linux Zabbix Collector</h1>
 
 <p align="center">
-  Collector per host Linux e template per Zabbix 8.0. I profili <b>Homelab</b> ed <b>Enterprise</b> condividono la dashboard in italiano, ma usano soglie di allarme diverse.
+  A collector for Linux hosts and templates for Zabbix 8.0. The <b>Homelab</b> and <b>Enterprise</b> profiles share the same dashboard but use different alert thresholds.
 </p>
 
-## Installazione rapida del collector
+## Quick install of the collector
 
-Sull'host Linux deve essere già installato **Zabbix Agent 2**. Se sei già `root` (es. su Proxmox) togli `sudo`.
+**Zabbix Agent 2** must already be installed on the Linux host. If you are already `root` (e.g. on Proxmox), drop `sudo`.
 
-**VM e container**
+**VMs and containers**
 
 ```sh
 curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh
 ```
 
-**Host fisici e Proxmox** (aggiunge SMART, temperature dei dischi, LVM e Ceph)
+**Physical hosts and Proxmox** (adds SMART, disk temperatures, LVM and Ceph)
 
 ```sh
 curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --with-hardware
 ```
 
-**NAS** (contano le cartelle esportate, non i dischi dati pieni)
+**NAS** (the exported folders count, not full data disks)
 
 ```sh
 curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --with-hardware --nas
 ```
 
-Dopo due minuti **controlla che funzioni**:
+After two minutes, **check that it works**:
 
 ```sh
 curl -fsSL https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/get.sh | sudo sh -s -- --check
 ```
 
-Per **aggiornare** rilancia il comando di installazione: la configurazione resta. Per **rimuovere** usa `--uninstall` al posto di `--check`, oppure `--purge` per cancellare anche configurazione e dati locali.
+To **update**, run the install command again: the configuration is kept. To **remove** it, use `--uninstall` instead of `--check`, or `--purge` to also delete configuration and local data.
 
-Lo script [`get.sh`](get.sh) scarica il pacchetto dell'ultima release, ne verifica l'hash SHA-256 e avvia `install.sh`. Il collector può leggere i log di sistema (gruppo `systemd-journal`): per non concederlo aggiungi `--no-journal`. Con `--with-hardware` attiva un timer eseguito come root e, su Debian/Ubuntu/Proxmox, installa `smartmontools` se manca, lasciando spento il suo servizio `smartd`.
+The [`get.sh`](get.sh) script downloads the package of the latest release, checks its SHA-256 hash and runs `install.sh`. The collector can read the system logs (`systemd-journal` group): to deny that, add `--no-journal`. With `--with-hardware` it turns on a timer that runs as root and, on Debian/Ubuntu/Proxmox, installs `smartmontools` if missing, leaving its `smartd` service off.
 
-### Scarica il template YAML
+### Download the YAML template
 
-Scegli la riga in base alla macchina e la colonna in base al profilo.
+Pick the row by machine and the column by profile.
 
-| Macchina | Homelab | Enterprise |
+| Machine | Homelab | Enterprise |
 |---|---|---|
-| **VM e container** | [`zaick-linux-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-homelab.yaml) | [`zaick-linux.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux.yaml) |
-| **Bare metal** (server fisici, Proxmox) | [`zaick-linux-baremetal-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-baremetal-homelab.yaml) | [`zaick-linux-baremetal.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-baremetal.yaml) |
-| **NAS** (esporta cartelle NFS) | [`zaick-linux-nas-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-nas-homelab.yaml) | [`zaick-linux-nas.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-nas.yaml) |
+| **VMs and containers** | [`zaick-linux-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-homelab.yaml) | [`zaick-linux.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux.yaml) |
+| **Bare metal** (physical servers, Proxmox) | [`zaick-linux-baremetal-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-baremetal-homelab.yaml) | [`zaick-linux-baremetal.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-baremetal.yaml) |
+| **NAS** (exports NFS folders) | [`zaick-linux-nas-homelab.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-nas-homelab.yaml) | [`zaick-linux-nas.yaml`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/zaick-linux-nas.yaml) |
 
-**Homelab** avvisa quando CPU e RAM restano al 100% per oltre 10 minuti; **Enterprise** già al 90% per circa 5 minuti.
+**Homelab** alerts when CPU and RAM stay at 100% for more than 10 minutes; **Enterprise** already at 90% for about 5 minutes.
 
-In Zabbix apri **Raccolta dati → Template → Importa** e seleziona il file scaricato.
+In Zabbix open **Data collection → Templates → Import** and pick the downloaded file.
 
-In Zabbix 8.0 li trovi nel gruppo *Services Custom*, per esempio come **Linux by Zaick (HOMELAB · VM)**. Associa un solo template a ogni host. La copia originale in `src/` serve al generatore: non va importata.
+In Zabbix 8.0 you find them in the *Services Custom* group, for example as **Linux by Zaick (HOMELAB · VM)**. Link only one template to each host. The original copy in `src/` is for the generator: do not import it.
 
-## Scelta e installazione
+## Choosing and installing
 
-1. Sull'host Linux configura **Zabbix Agent 2 8.0** in modalità passiva con i soli server/proxy autorizzati, preferibilmente con TLS. Verifica che il servizio giri come `zabbix` e che possa leggere `/var/lib/zaick-linux/{fast,slow}.json`. Il pacchetto non apre porte, non crea utenti, non imposta `Server=` né modifica credenziali o regole di rete.
-2. Usa l'[installazione rapida](#installazione-rapida-del-collector) oppure, per procedere a mano, scarica ed estrai [`linux-zabbix-collector.tar.gz`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/linux-zabbix-collector.tar.gz). Servono systemd, Python ≥3.9 in `/usr/bin/python3`, `iproute2` e `util-linux` per i campi avanzati. Dalla cartella estratta, dopo aver esaminato lo script:
+1. On the Linux host, set up **Zabbix Agent 2 8.0** in passive mode with only the authorized servers/proxies, preferably with TLS. Check that the service runs as `zabbix` and can read `/var/lib/zaick-linux/{fast,slow}.json`. The package opens no ports, creates no users, does not set `Server=` and does not change credentials or network rules.
+2. Use the [quick install](#quick-install-of-the-collector) or, to do it by hand, download and extract [`linux-zabbix-collector.tar.gz`](https://github.com/Zaick99/linux-zabbix-collector/releases/latest/download/linux-zabbix-collector.tar.gz). You need systemd, Python ≥3.9 in `/usr/bin/python3`, plus `iproute2` and `util-linux` for the advanced fields. From the extracted folder, after reading the script:
 
    ```sh
-   sudo sh install.sh --with-journal              # VM e container
-   sudo sh install.sh --with-journal --with-hardware   # host fisici (Proxmox): SMART, LVM, Ceph
+   sudo sh install.sh --with-journal              # VMs and containers
+   sudo sh install.sh --with-journal --with-hardware   # physical hosts (Proxmox): SMART, LVM, Ceph
    sudoedit /etc/zaick-linux/config.json
    sudo systemctl start zaick-slow.service zaick-fast.service
    sudo sh check.sh
    ```
 
-   `--with-journal` concede **solo al servizio di raccolta rapido** il gruppo supplementare `systemd-journal`. Valuta l'accesso ai log prima di abilitarlo. Per non concederlo, ometti il flag, rimuovi `journal` da `required` se non lo consideri obbligatorio e controlla i permessi esistenti. Se lo avevi già attivato, rimuovi anche `/etc/systemd/system/zaick-fast.service.d/journal.conf` e usa `systemctl daemon-reload`. Il primo ciclo non ha il confronto CPU con il ciclo precedente: riprova dopo due minuti. In caso di errore: `journalctl -u zaick-fast.service -u zaick-slow.service -n 40 --no-pager`.
-3. In Zabbix → **Raccolta dati → Template → Importa**, carica il [template adatto alla macchina](#scarica-il-template-yaml). Puoi importarli tutti ma **associane uno solo a ogni host**, tramite la sua interfaccia agent. Non sovrapporre il template Linux originale o altri template con chiavi identiche. Per una migrazione preserva prima i dati e prova su un host di test: scollegare e cancellare gli elementi ereditati può comportare perdita dello storico.
-4. Apri **Monitoraggio → Host → Dashboard → Zaick Linux**. Nella pagina «Servizi, log e sicurezza» il riquadro Monitoraggio dice se il collector è attivo. La discovery dei filesystem è ogni 15 minuti; il calcolo dei tassi e le regole dipendenti richiedono più campioni. Una finestra da 48 ore non crea dati retroattivi. I trigger producono eventi: le azioni email/Telegram restano a carico del server.
+   `--with-journal` gives the supplementary `systemd-journal` group **only to the fast collection service**. Weigh log access before turning it on. To deny it, leave out the flag, remove `journal` from `required` if you do not consider it mandatory, and check the existing permissions. If you had already turned it on, also remove `/etc/systemd/system/zaick-fast.service.d/journal.conf` and run `systemctl daemon-reload`. The first cycle has no CPU comparison with a previous cycle: try again after two minutes. On errors: `journalctl -u zaick-fast.service -u zaick-slow.service -n 40 --no-pager`.
+3. In Zabbix → **Data collection → Templates → Import**, upload the [template for the machine](#download-the-yaml-template). You can import them all, but **link only one to each host**, through its agent interface. Do not stack the original Linux template or other templates with the same keys. For a migration, save the data first and try it on a test host: unlinking and clearing inherited entities can lose history.
+4. Open **Monitoring → Hosts → Dashboards → Zaick Linux**. On the "Services, logs and security" page, the Monitoring panel tells you whether the collector is running. Filesystem discovery runs every 15 minutes; rates and dependent rules need several samples. A 48-hour window does not create data backwards in time. Triggers create events: email/Telegram actions are up to the server.
 
-### Modulo hardware: cosa cambia
+### Hardware module: what changes
 
-Su un host fisico `--with-hardware` attiva un timer eseguito come root. Se `smartctl` manca e il sistema usa APT, lo script installa `smartmontools` e disattiva il demone `smartd` appena installato. Il timer Zaick legge lo stato SMART: non sostituisce le notifiche o gli autotest di `smartd`. Per mantenere anche questi ultimi, configura il demone e riattivalo con `sudo systemctl enable --now smartmontools.service`.
+On a physical host `--with-hardware` turns on a timer that runs as root. If `smartctl` is missing and the system uses APT, the script installs `smartmontools` and turns off the freshly installed `smartd` daemon. The Zaick timer reads the SMART state: it does not replace the notifications or self-tests of `smartd`. To keep those too, configure the daemon and turn it back on with `sudo systemctl enable --now smartmontools.service`.
 
-## VM, bare metal e NAS
+## VMs, bare metal and NAS
 
-| | VM e container | Bare metal | NAS |
+| | VMs and containers | Bare metal | NAS |
 |---|---|---|---|
-| **Dischi locali pieni** | Allarme | Allarme | **Nessun allarme sui dischi dati**; resta su `/`, `/boot`, `/var`, `/usr`, `/tmp`, `/opt` |
-| **Mount di rete (NFS, CIFS) quasi pieno** | Critico: Homelab 95%, Enterprise 90% | Come VM | Come VM, se il NAS ne monta |
-| **Cartelle esportate via NFS** | – | – | Preavviso (90% / 80%), critico (95% / 90%), previsione di riempimento e cartella sparita |
-| **SMART in prima pagina** | No: si legge sull'host fisico | Sì | Sì |
-| **Temperatura CPU** | Disattivata: la misura l'host fisico | Sì, con allarme | Sì, con allarme |
+| **Full local disks** | Alert | Alert | **No alert on data disks**; still on `/`, `/boot`, `/var`, `/usr`, `/tmp`, `/opt` |
+| **Network mount (NFS, CIFS) almost full** | Critical: Homelab 95%, Enterprise 90% | Same as VMs | Same as VMs, if the NAS mounts any |
+| **Folders exported over NFS** | – | – | Early warning (90% / 80%), critical (95% / 90%), fill-up forecast and missing folder |
+| **SMART on the first page** | No: it is read on the physical host | Yes | Yes |
+| **CPU temperature** | Off: the physical host measures it | Yes, with alert | Yes, with alert |
 
-Sul NAS il collector legge le cartelle da `/var/lib/nfs/etab` o da `/etc/exports`. Le cartelle che stanno sullo stesso disco o pool (es. mergerfs) si riempiono insieme: generano **un solo allarme**, che le elenca. Preavviso e previsione arrivano solo dal NAS; le macchine che montano la cartella danno solo l'allarme critico.
+On the NAS the collector reads the folders from `/var/lib/nfs/etab` or `/etc/exports`. Folders on the same disk or pool (e.g. mergerfs) fill up together: they raise **a single alert** that lists them. Early warning and forecast come only from the NAS; machines that mount the folder only raise the critical alert.
 
-Installa il collector sul NAS con `--nas`: aggiunge `"role": "nas"` a `/etc/zaick-linux/config.json`, così anche l'indice di salute ignora i dischi dati pieni. Per seguire cartelle non esportate via NFS (es. Samba) elencale in `"shares": ["/srv/dati"]`.
+Install the collector on the NAS with `--nas`: it adds `"role": "nas"` to `/etc/zaick-linux/config.json`, so the health index ignores full data disks too. To follow folders not exported over NFS (e.g. Samba), list them in `"shares": ["/srv/data"]`.
 
-**Passare da un template all'altro:** importa quello nuovo, poi sull'host scegli **Scollega** (non «Scollega e cancella») per il vecchio e associa il nuovo: le chiavi sono le stesse. I template per VM mantengono il nome tecnico dei precedenti `zaick-linux` e `zaick-linux-homelab`: reimportandoli si aggiornano sul posto. Se avevi personalizzato `{$VFS.FS.PUSED.MAX.CRIT}` per un mount di rete, ora usa `{$ZAICK.NFS.PUSED.MAX}`.
+**Moving from one template to another:** import the new one, then on the host choose **Unlink** (not "Unlink and clear") for the old one and link the new one: the keys are the same. The VM templates keep the technical names of the earlier `zaick-linux` and `zaick-linux-homelab`: reimporting them updates them in place. If you had customized `{$VFS.FS.PUSED.MAX.CRIT}` for a network mount, it now uses `{$ZAICK.NFS.PUSED.MAX}`.
 
-## Avvisi con il dettaglio nel titolo
+## Alerts with the details in the title
 
-Il titolo dice subito che cosa è successo, per esempio:
+The title tells you straight away what happened, for example:
 
-- `Systemd: unità fallite: snmpd.service (uscito con errore 1)`
-- `SMART sdc: settori in attesa · MODELLO · settori: 8 in attesa, 24 riallocati`
-- `Mount di rete /mnt/nas: quasi pieno · 95,2% usato, liberi 690 GB`
+- `Systemd: failed units: snmpd.service (exited with error 1)`
+- `SMART sdc: pending sectors · MODEL · sectors: 8 pending, 24 reallocated`
+- `Network mount /mnt/nas: almost full · 95.2% used, 690 GB free`
 
-Il titolo fotografa il momento in cui l'avviso si apre. Il motivo del guasto di un servizio e i nomi dei processi bloccati richiedono il collector 1.4.0; il resto funziona anche con quello precedente.
+The title captures the moment the alert opens. The reason a service failed and the names of blocked processes need collector 1.4.0 or later; the rest also works with older ones.
 
-## Comportamento e soglie predefinite
+## Behaviour and default thresholds
 
-| Controllo | Enterprise | Homelab |
+| Check | Enterprise | Homelab |
 |---|---|---|
-| CPU e RAM | ≥90% per circa 5 min | 100% per oltre 10 min |
-| I/O occupato | ≥90% | ≥100% per oltre 10 min |
-| Filesystem locali e inode | 80% preavviso, 90% critico | 100% per oltre 10 min, niente preavviso |
-| Rete / swap | 85% / 80% | ≥100% per oltre 10 min |
-| Latenza lettura o scrittura | >20 ms, 15 min | >100 ms, 20 min |
+| CPU and RAM | ≥90% for about 5 min | 100% for more than 10 min |
+| Busy I/O | ≥90% | ≥100% for more than 10 min |
+| Local filesystems and inodes | 80% warning, 90% critical | 100% for more than 10 min, no warning |
+| Network / swap | 85% / 80% | ≥100% for more than 10 min |
+| Read or write latency | >20 ms, 15 min | >100 ms, 20 min |
 | CPU / HDD / SSD | 85 / 50 / 70 °C | 95 / 55 / 80 °C |
-| Agent irraggiungibile | 3 min | 10 min |
+| Agent unreachable | 3 min | 10 min |
 
-Le saturazioni usano il **minimo di tutti i campioni**, non la media. A frequenza 60 s: per Enterprise servono 6 campioni in 340 s con distanza tra primo e ultimo di almeno 295 s; per Homelab 12 campioni in 700 s e distanza strettamente superiore a 600 s (normalmente 11 minuti). Una lettura sotto soglia interrompe la sequenza. Non modificare la cadenza senza adeguare `sat()` nel generatore. Si osservano campioni, non ogni istante tra due letture. CPU = 100 − idle; RAM = 100 − percentuale disponibile, non la cache. Il load normalizzato può superare 100%. Lo spazio è misurato rispetto allo spazio effettivamente utilizzabile. Gli inode su FS dinamici o privi di conteggi utili sono esclusi.
+Saturation uses the **minimum of all samples**, not the average. At a 60 s interval: Enterprise needs 6 samples in 340 s with at least 295 s between the first and the last; Homelab needs 12 samples in 700 s and a gap strictly greater than 600 s (normally 11 minutes). One reading below the threshold breaks the sequence. Do not change the interval without adjusting `sat()` in the generator. Samples are observed, not every moment between two readings. CPU = 100 − idle; RAM = 100 − available percentage, not the cache. Normalized load can go above 100%. Space is measured against the space that is actually usable. Inodes on dynamic filesystems or without useful counts are left out.
 
-**Rischio Homelab:** 99,9% non è 100%. Memoria esaurita, errori di scrittura o banda inferiore al nominale per overhead possono precedere o impedire l'allarme. Errori reali (OOM, SMART negativo, read-only, servizio fallito) sono indipendenti e non aspettano la saturazione. Le soglie termiche vanno adattate ai limiti del produttore: non sono limiti di sicurezza dell'hardware.
+**Homelab risk:** 99.9% is not 100%. Out-of-memory, write errors or bandwidth below nominal because of overhead can come before the alert or prevent it. Real faults (OOM, failing SMART, read-only, failed service) are independent and do not wait for saturation. Adjust the temperature thresholds to the manufacturer's limits: they are not hardware safety limits.
 
-### Personalizzazione per host
+### Per-host customization
 
-| Macro | Funzione |
+| Macro | Purpose |
 |---|---|
-| `{$CPU.UTIL.CRIT}` / `{$MEMORY.UTIL.MAX}` | CPU e RAM, valori da 0 a 100 |
-| `{$ZAICK.DISK.BUSY:"sda"}` | Attività I/O del disco |
-| `{$VFS.FS.PUSED.MAX.CRIT:"/data"}` | Spazio occupato su /data |
-| `{$ZAICK.NFS.PUSED.MAX:"/mnt/nas"}` | Mount di rete: spazio occupato oltre cui avvisare |
-| `{$ZAICK.NFS.ALERT:"/mnt/nas"}` | `0` spegne l'allarme su quel mount di rete |
-| `{$ZAICK.SHARE.PUSED.WARN:"/srv/nas"}` / `{$ZAICK.SHARE.PUSED.CRIT:"/srv/nas"}` | NAS: preavviso e critico dello spazio condiviso |
-| `{$ZAICK.FS.ALERT:"/data"}` | Allarmi di spazio su un filesystem locale: `1` attivi, `0` spenti |
-| `{$ZAICK.INODES.CRIT:"/data"}` | Inode occupati |
-| `{$IF.UTIL.MAX:"ens18"}` | Soglia banda percentuale |
-| `{$ZAICK.IF.BPS:"ens18"}` | Solo se il driver non espone la velocità: es. `1000000000` per 1 Gbit/s |
-| `{$IFCONTROL:"ens18"}` | `0` esclude il trigger link down, non la raccolta |
-| `{$ZAICK.SYSTEMD.ALERT:"esempio.service"}` | `0` esclude gli alert del prototipo per l'unità, non le statistiche globali |
-| `{$ZAICK.BACKUP.MAX:"nas"}` | Età massima backup per ID |
-| `{$ZAICK.FAST.REQUIRED}` / `{$ZAICK.SLOW.REQUIRED}` | Avviso "raccolta ferma": **disattivato di default (0)**. Imposta `1` sui singoli host dove il collector è installato |
-| `{$ZAICK.EVENT.QUIET}` | Eventi da log e SMART: il problema resta aperto finché non passa questo tempo senza nuove occorrenze (predefinito 24h) |
+| `{$CPU.UTIL.CRIT}` / `{$MEMORY.UTIL.MAX}` | CPU and RAM, values from 0 to 100 |
+| `{$ZAICK.DISK.BUSY:"sda"}` | Disk I/O activity |
+| `{$VFS.FS.PUSED.MAX.CRIT:"/data"}` | Used space on /data |
+| `{$ZAICK.NFS.PUSED.MAX:"/mnt/nas"}` | Network mount: used space above which to alert |
+| `{$ZAICK.NFS.ALERT:"/mnt/nas"}` | `0` turns off the alert on that network mount |
+| `{$ZAICK.SHARE.PUSED.WARN:"/srv/nas"}` / `{$ZAICK.SHARE.PUSED.CRIT:"/srv/nas"}` | NAS: shared space warning and critical |
+| `{$ZAICK.FS.ALERT:"/data"}` | Space alerts on a local filesystem: `1` on, `0` off |
+| `{$ZAICK.INODES.CRIT:"/data"}` | Used inodes |
+| `{$IF.UTIL.MAX:"ens18"}` | Bandwidth threshold in percent |
+| `{$ZAICK.IF.BPS:"ens18"}` | Only if the driver does not expose the speed: e.g. `1000000000` for 1 Gbit/s |
+| `{$IFCONTROL:"ens18"}` | `0` leaves out the link-down trigger, not the collection |
+| `{$ZAICK.SYSTEMD.ALERT:"example.service"}` | `0` leaves out the prototype alerts for the unit, not the global statistics |
+| `{$ZAICK.BACKUP.MAX:"nas"}` | Maximum backup age per ID |
+| `{$ZAICK.FAST.REQUIRED}` / `{$ZAICK.SLOW.REQUIRED}` | "Collection stopped" alert: **off by default (0)**. Set `1` on the hosts where the collector is installed |
+| `{$ZAICK.EVENT.QUIET}` | Log and SMART events: the problem stays open until this much time passes with no new occurrences (default 24h) |
 
-Le regex `MATCHES`/`NOT_MATCHES` sono configurabili. Le interfacce temporanee, loop, partizioni duplicate, device mapper, pseudo-filesystem e percorsi container più comuni sono esclusi di default. Conservati bridge non effimeri, bond, interfacce VLAN, NVMe, dischi virtuali e array md. Lo spazio si riferisce ai mount, l'I/O ai device. Non sommare dispositivi fisici e logici sovrapposti. La banda è `max(RX, TX) / velocità` in bit/s full duplex, non una misura della velocità Internet. Velocità negativa = N/D. In VM la scheda può annunciare un valore virtuale. L'esclusione di mount con nomi non gestibili dalla chiave è intenzionale.
+The `MATCHES`/`NOT_MATCHES` regexes can be configured. Temporary interfaces, loops, duplicate partitions, device mapper, pseudo-filesystems and the most common container paths are left out by default. Non-ephemeral bridges, bonds, VLAN interfaces, NVMe, virtual disks and md arrays are kept. Space refers to mounts, I/O to devices. Do not add up overlapping physical and logical devices. Bandwidth is `max(RX, TX) / speed` in bit/s full duplex, not a measure of your Internet speed. Negative speed = N/A. In a VM the NIC can advertise a virtual value. Mounts whose names the key cannot handle are left out on purpose.
 
-### Dashboard a colpo d'occhio
+### Dashboard at a glance
 
-La prima pagina («Panoramica») usa schede scritte in italiano semplice, pensate per capire il problema in un secondo:
-- **Stato della macchina**: «✔ TUTTO A POSTO» oppure l'elenco delle cose da controllare («Memoria RAM quasi piena (97%)»); accanto ci sono gli avvisi aperti in Zabbix.
-- **Valori sempre su totale**: «RAM IN USO 13,1 / 15,5 GB», «SWAP 1,1 / 8,0 GB», «/ 10,1 / 64,2 GB · 16%», con barra e colore (verde, giallo oltre 40, arancione oltre 60, rosso oltre 90, grigio = non disponibile).
-- Rete con velocità del collegamento, dischi fisici con salute e temperatura, errori nei log, container/VM, backup, RAID/Ceph e scheda tecnica.
-I riquadri piccoli sono colorati per intero; gli elenchi hanno lo sfondo scuro e il colore solo su striscia, valore e barra. Il codice di ogni scheda è in `src/cards/*.js` ed è calcolato dal server Zabbix (preprocessing JavaScript): non servono plugin.
+The first page ("Overview") uses cards written in plain English, made to understand the problem in a second:
+- **Machine status**: "✔ ALL GOOD" or the list of things to check ("RAM almost full (97%)"); next to it are the open alerts in Zabbix.
+- **Values always against the total**: "RAM IN USE 13.1 / 15.5 GB", "SWAP 1.1 / 8.0 GB", "/ 10.1 / 64.2 GB · 16%", with a bar and a colour (green, yellow above 40, orange above 60, red above 90, grey = not available).
+- Network with link speed, physical disks with health and temperature, errors in the logs, containers/VMs, backups, RAID/Ceph and a technical sheet.
+Small tiles are coloured in full; lists have a dark background and colour only on the stripe, value and bar. The code of each card is in `src/cards/*.js` and is computed by the Zabbix server (JavaScript preprocessing): no plugins needed.
 
-### Avviso «collector non installato»
+### "Collector not installed" alert
 
-Se `zaick-linux` non è installato sull'host, il template apre un avviso **Warning** «Monitoraggio: collector Zaick non installato». L'avviso non si può chiudere a mano e si chiude da solo quando il collector viene installato (controllo ogni 10 minuti). Le schede mostrano «Collector non installato» invece di restare vuote.
+If `zaick-linux` is not installed on the host, the template opens a **Warning** alert "Monitoring: Zaick collector not installed". It cannot be closed by hand and closes by itself once the collector is installed (checked every 10 minutes). The cards show "Collector not installed" instead of staying empty.
 
-### Allarmi: un evento, aperto fino alla soluzione
+### Alerts: one event, open until it is fixed
 
-Ogni problema genera **un solo evento** e resta aperto finché la causa non è davvero risolta: niente apri/chiudi a ogni campione.
-- Saturazioni e temperature: si chiudono solo quando il massimo degli ultimi 10 min (Homelab 15 min) scende di 5 punti sotto la soglia.
-- Agent, raccolta e dati obbligatori: si chiudono dopo 10/15 min di funzionamento continuo.
-- Errori nei log, accessi falliti, nuovi settori o errori SMART: restano aperti finché non passa `{$ZAICK.EVENT.QUIET}` senza nuove occorrenze.
-- Cambi di nome host, sistema operativo, `/etc/passwd`, pacchetti e riavvii: restano aperti finché non li chiudi tu (*Chiudi problema* nella conferma).
-Tutti i problemi si possono chiudere a mano. La ripetizione delle **notifiche** dipende dalle operazioni dell'azione sul server (passi di escalation), non dal template.
+Each problem creates **a single event** and stays open until the cause is really fixed: no open/close at every sample.
+- Saturation and temperatures: close only when the maximum of the last 10 min (Homelab 15 min) drops 5 points below the threshold.
+- Agent, collection and required data: close after 10/15 min of continuous operation.
+- Log errors, failed logins, new SMART sectors or errors: stay open until `{$ZAICK.EVENT.QUIET}` passes with no new occurrences.
+- Changes to host name, operating system, `/etc/passwd`, packages and reboots: stay open until you close them (*Close problem* in the acknowledgement).
+All problems can be closed by hand. Repeated **notifications** depend on the operations of the action on the server (escalation steps), not on the template.
 
-### Colori e dashboard
+### Colours and dashboard
 
-Valori istantanei di utilizzo e temperatura in °C: verde fino a 40, giallo oltre 40, arancione oltre 60, rosso oltre 90. Uplink: rosso sotto 100 Mbit/s, arancione a 100, giallo oltre 100 e sotto 1000, verde da 1 Gbit/s. I widget usano soglie numeriche e il valore non arrotondato; per le linee storiche i colori identificano le serie. Stato OK/KO, copertura e salute hanno scale dedicate. Un campo vuoto, grigio o N/D **non significa OK**.
+Instant usage values and temperatures in °C: green up to 40, yellow above 40, orange above 60, red above 90. Uplink: red below 100 Mbit/s, orange at 100, yellow above 100 and below 1000, green from 1 Gbit/s. Widgets use numeric thresholds and the unrounded value; on history lines the colours identify the series. OK/KO state, coverage and health have their own scales. An empty, grey or N/A field **does not mean OK**.
 
-Le pagine cambiano con il tipo di macchina e mostrano solo l'essenziale:
+The pages change with the type of machine and show only the essentials:
 
-| Macchina | Pagine |
+| Machine | Pages |
 |---|---|
-| VM | Panoramica; Dischi e cartelle di rete; Prestazioni; Servizi, log e sicurezza |
-| Bare metal | Panoramica; Dischi; VM, container e backup; Prestazioni; Servizi, log e sicurezza |
-| NAS | Panoramica; Cartelle condivise; Dischi; Prestazioni; Servizi, log e sicurezza |
+| VM | Overview; Disks and network folders; Performance; Services, logs and security |
+| Bare metal | Overview; Disks; VMs, containers and backups; Performance; Services, logs and security |
+| NAS | Overview; Shared folders; Disks; Performance; Services, logs and security |
 
-Tutti gli altri dati (GPU, kernel, inodi, singole interfacce…) restano raccolti e con i loro allarmi: li trovi in **Ultimi dati** filtrando per `component` o `risorsa`.
+All the other data (GPUs, kernel, inodes, single interfaces…) is still collected, with its alerts: you find it in **Latest data** by filtering on the `component` or `resource` tag.
 
-### VM, container e dati non visibili
+### VMs, containers and data that cannot be seen
 
-L'item **Sistema · ambiente e dati non visibili** dice che tipo di macchina è e cosa non può essere misurato dall'interno. In una VM (KVM/Proxmox) temperatura CPU, SMART, temperatura dei dischi e velocità reale dell'uplink appartengono all'host fisico: installa il collector anche sul nodo Proxmox per vederli. Le schede `virtio` non dichiarano la velocità (`-1` → *non dichiarata*, grigio); imposta `{$ZAICK.IF.BPS:"ens18"}` per calcolare la saturazione. Le schede video emulate (QEMU, VirtIO, VMware…) non sono contate come GPU.
+The **System · environment and data not visible** item says what kind of machine it is and what cannot be measured from inside. In a VM (KVM/Proxmox), CPU temperature, SMART, disk temperature and the real uplink speed belong to the physical host: install the collector on the Proxmox node too to see them. `virtio` NICs do not declare their speed (`-1` → *not declared*, grey); set `{$ZAICK.IF.BPS:"ens18"}` to compute saturation. Emulated video cards (QEMU, VirtIO, VMware…) are not counted as GPUs.
 
-**Carico per vCPU** = load medio ÷ vCPU × 100: conta anche i processi in attesa di disco o rete, quindi può superare 100% con CPU poco usata. Per la CPU guarda **CPU · utilizzo**; se il carico è alto e l'utilizzo basso, guarda **Attesa I/O** e **Pressione I/O**. Le condivisioni NFS hanno traffico, latenza e timeout propri (nella VM, pagina Dischi e cartelle di rete); i filesystem NFS/SMB compaiono nella discovery dello spazio.
+**Load per vCPU** = average load ÷ vCPUs × 100: it also counts processes waiting for disk or network, so it can go above 100% with little CPU use. For the CPU look at **CPU · utilization**; if load is high and utilization low, look at **CPU · I/O wait** and the I/O pressure. NFS shares have their own traffic, latency and timeouts (in a VM, on the Disks and network folders page); NFS/SMB filesystems show up in the space discovery.
 
-**Proxmox VE (nodo fisico).** Senza root il collector vede i guest in esecuzione (VM e CT, dai cgroup: CPU, RAM, rete, disco, memoria esaurita) e gli esiti dei backup vzdump dal registro attività di Proxmox (`/var/log/pve/tasks`). Con `--with-hardware` un timer root aggiunge SMART e temperatura dei dischi, LVM/LVM-thin e lo stato del cluster Ceph. Un guest spento resta visibile come *exited* per 7 giorni.
+**Proxmox VE (physical node).** Without root the collector sees the running guests (VMs and CTs, from cgroups: CPU, RAM, network, disk, out-of-memory) and the results of vzdump backups from the Proxmox task log (`/var/log/pve/tasks`). With `--with-hardware`, a root timer adds SMART and disk temperature, LVM/LVM-thin and the Ceph cluster state. A guest that is shut down stays visible as *exited* for 7 days.
 
-## Raccolta locale e affidabilità
+## Local collection and reliability
 
-`fast` ogni minuto: inventario, processi, journal, servizi, PSI, rete, stato e copertura. `slow` ogni cinque minuti: moduli hardware ed extra. Le scritture JSON sono atomiche; Agent 2 legge i due file ogni 30/120 secondi. Il template scarta duplicati e snapshot vecchi oltre 180/900 secondi. Non abilita `system.run`, comandi remoti o sudo generico. L'installazione di base **non abilita** i moduli privilegiati. Per avere **salute e temperatura SMART** installa anche `smartmontools` e, dopo aver esaminato la sezione privilegiata di `docs/hardware.md`, copia i due file `agent/zaick-linux-hardware.{service,timer}` in `/etc/systemd/system/` come root e segui le istruzioni di attivazione. I file sono già inclusi, non occorre ricrearli. Per GPU, Docker, backup, sonde e log, consulta:
+`fast` every minute: inventory, processes, journal, services, PSI, network, state and coverage. `slow` every five minutes: hardware and extra modules. JSON writes are atomic; Agent 2 reads the two files every 30/120 seconds. The template discards duplicates and snapshots older than 180/900 seconds. It does not enable `system.run`, remote commands or generic sudo. The basic install **does not enable** the privileged modules. For **SMART health and temperature**, also install `smartmontools` and, after reading the privileged section of `docs/hardware.md`, copy the two files `agent/zaick-linux-hardware.{service,timer}` to `/etc/systemd/system/` as root and follow the setup steps. The files are already included, there is no need to write them again. For GPUs, Docker, backups, probes and logs, see:
 
-- [Servizi, processi e log](docs/ops.md)
-- [GPU, dischi e pool](docs/hardware.md)
-- [Backup, container, sicurezza e sonde](docs/extras.md)
+- [Services, processes and logs](docs/ops.md)
+- [GPUs, disks and pools](docs/hardware.md)
+- [Backups, containers, security and probes](docs/extras.md)
+- [Lab test of release 1.0.0](docs/testing.md)
 
-Nel file di configurazione `mounts`, `devices` e `interfaces` sono gli elenchi **attesi** (es. `["/", "/data"]`, `["sda"]`, `["ens18"]`); senza una lista non si può dedurre se una rimozione è intenzionale. La chiave `required` indica quali fonti locali sono obbligatorie. Includi `smart` sui server dotati di dischi SMART, non sulle VM che non li espongono. I filtri Zabbix non modificano la raccolta locale: configura anche il collector per le eccezioni ai servizi. Su host senza un gateway intenzionalmente la componente rete può risultare penalizzata.
+In the configuration file, `mounts`, `devices` and `interfaces` are the **expected** lists (e.g. `["/", "/data"]`, `["sda"]`, `["ens18"]`); without a list there is no way to tell whether a removal was intended. The `required` key says which local sources are mandatory. Include `smart` on servers with SMART disks, not on VMs that do not expose them. Zabbix filters do not change the local collection: configure the collector too for service exceptions. On hosts that have no gateway on purpose, the network part can be penalized.
 
-Il punteggio è un **indice diagnostico personalizzato**, non una probabilità di guasto. La diagnosi riporta il motivo di ogni voto sotto 100, es. `Risorse 60 (pressione I/O 34%)`. Le categorie senza sensori (hardware in una VM) non ricevono un voto: non valgono 100. Ogni categoria usa il suo indicatore peggiore e i pesi disponibili sono rinormalizzati: servizi 20, storage 20, kernel 15, risorse 15, rete 10, hardware 10, sicurezza 5, backup 5. Con un blocco rilevato (servizio critico assente, root read-only, dispositivo obbligatorio assente, SMART o pool KO) il risultato non supera 25; con una fonte obbligatoria mancante è N/D. La copertura indica il peso dei gruppi valutabili, non quanti sensori siano installati. Il calcolo è locale e separato dai trigger: un filtro sulle notifiche non modifica il punteggio. I widget possono mostrare l'ultimo dato noto quando la raccolta si interrompe: controlla sempre orario, stato agent e allarmi di freschezza.
+The score is a **custom diagnostic index**, not a probability of failure. The diagnosis gives the reason for every score below 100, e.g. `Resources 60 (I/O pressure 34%)`. Categories with no sensors (hardware in a VM) get no score: they do not count as 100. Each category uses its worst indicator and the available weights are renormalized: services 20, storage 20, kernel 15, resources 15, network 10, hardware 10, security 5, backup 5. With a blocking condition (critical service missing, read-only root, required device missing, SMART or pool KO) the result does not go above 25; with a required source missing it is N/A. Coverage is the weight of the groups that can be scored, not how many sensors are installed. The calculation is local and separate from the triggers: a notification filter does not change the score. Widgets can show the last known value when collection stops: always check the time, agent state and freshness alerts.
 
-Le temperature dipendono da hwmon/thermal e dai driver disponibili. La topologia CPU vista da una VM non identifica necessariamente i core dell'hypervisor. Lo storico log conserva per 30 giorni le selezioni ricevute, **non è un archivio integrale o garantito**: uno snapshot non letto prima del ciclo successivo può essere perso. Limitare accesso a log, inventario e cronologia. Le proiezioni lineari sono indicative, usano fino a 7 giorni di dati; la crescita usa fino a 24 ore, 7 giorni o 30 giorni disponibili. I limiti globali di housekeeping del server hanno precedenza.
+Temperatures depend on hwmon/thermal and on the available drivers. The CPU topology seen from a VM does not necessarily match the hypervisor's cores. The log history keeps the received selections for 30 days and **is not a complete or guaranteed archive**: a snapshot not read before the next cycle can be lost. Restrict access to logs, inventory and history. Linear projections are indicative and use up to 7 days of data; growth uses up to 24 hours, 7 days or 30 days when available. The server's global housekeeping limits take precedence.
 
-## Aggiornamento, test e rimozione
+### Language
 
-Modifiche ai template: `src/build.py` genera i sei template a partire dalla copia esatta dell'allegato `src/linux-original.txt`. Il collector usa la libreria standard; per rigenerare e testare serve anche PyYAML.
+Since release 1.5.0 everything is in English: dashboard, item and trigger names, card texts and the collector's messages. The UUIDs and item keys did not change, so reimporting the templates updates them in place, with no duplicates and no history loss. The cards still read the summaries and journal lines written by older collectors in Italian, so hosts can be updated one at a time. The only change in a trigger expression is `systemd.state`, which now compares against the raw `degraded` value instead of a translated one.
+
+## Updating, testing and removal
+
+Template changes: `src/build.py` generates the six templates from the exact copy of the original template in `src/linux-original.txt`. The collector uses only the standard library; regenerating and testing also need PyYAML.
 
 ```sh
 python3 src/build.py
 PYTHONPATH=agent python3 -m unittest discover -s tests
 ```
 
-L’installazione crea il codice in `/usr/local/lib/zaick-linux/`, la configurazione in `/etc/zaick-linux/config.json`, gli snapshot in `/var/lib/zaick-linux/` e le unità in `/etc/systemd/system/`. I moduli opzionali possono anche scrivere in `/run/zaick-linux/`. Un aggiornamento conserva la configurazione esistente.
+The install puts the code in `/usr/local/lib/zaick-linux/`, the configuration in `/etc/zaick-linux/config.json`, the snapshots in `/var/lib/zaick-linux/` and the units in `/etc/systemd/system/`. The optional modules can also write to `/run/zaick-linux/`. An update keeps the existing configuration.
 
-Per disinstallare dalla cartella del progetto: `sudo sh uninstall.sh`. Per rimuovere **anche configurazione e dati locali**: `sudo sh uninstall.sh --purge`. Nessuno dei due comandi cancella lo storico sul server Zabbix.
+To uninstall from the project folder: `sudo sh uninstall.sh`. To remove **configuration and local data too**: `sudo sh uninstall.sh --purge`. Neither command deletes the history on the Zabbix server.
 
-Template derivati da Linux by Zabbix agent 8.0-3 di Zabbix SIA, modificati per Zaick. Licenza GNU AGPL v3, vedi LICENSE. Il pacchetto non contiene binari Zabbix o credenziali.
+Templates derived from Linux by Zabbix agent 8.0-3 by Zabbix SIA, modified for Zaick. GNU AGPL v3 license, see LICENSE. The package contains no Zabbix binaries or credentials.

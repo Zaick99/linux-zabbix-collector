@@ -1,4 +1,4 @@
-"""Metriche operative Linux senza privilegi o dipendenze esterne."""
+"""Linux operational metrics without privileges or external dependencies."""
 
 from datetime import datetime
 import collections
@@ -77,7 +77,7 @@ def _rate(value):
 
 
 def _cgroup_io(previous, current, elapsed):
-    """I/O su disco per servizio dai cgroup v2: leggibile senza root, a differenza di /proc/PID/io."""
+    """Disk I/O per service from cgroup v2: readable without root, unlike /proc/PID/io."""
     sample = current["cgio"] = {}
     prior = previous.get("cgio") if isinstance(previous.get("cgio"), dict) else {}
     tops = {"read": [], "write": []}
@@ -96,7 +96,7 @@ def _cgroup_io(previous, current, elapsed):
                 w += int(value) if key == "wbytes" else 0
         name = path.parent.name.removesuffix(".service")
         name = (
-            "utenti"
+            "users"
             if name == "user.slice"
             else re.sub(r"[^a-zA-Z0-9_@.+:-]", "_", name[:64])
         )
@@ -107,7 +107,7 @@ def _cgroup_io(previous, current, elapsed):
         for i, key in enumerate(("read", "write")):
             value = _delta(sample[name][i], old[i])
             if value:
-                tops[key].append((value / elapsed, "servizio " + name))
+                tops[key].append((value / elapsed, "service " + name))
     return tops
 
 
@@ -136,14 +136,14 @@ def _processes(previous, current, elapsed):
         if not pid.isdecimal():
             continue
         try:
-            # comm (campo 2) può contenere parentesi, spazi e perfino newline.
+            # comm (field 2) may contain parentheses, spaces and even newlines.
             stat = (directory / "stat").read_text(errors="replace")
             comm, _, rest = stat.partition("(")[2].rpartition(")")
-            fields = rest.split()  # a partire dallo stato, campo 3
+            fields = rest.split()  # starting from the state, field 3
             threads, rss = int(fields[17]), int(fields[21]) * page
             cpu, start = int(fields[11]) + int(fields[12]), int(fields[19])
         except (OSError, ValueError, IndexError):
-            continue  # processo terminato o non visibile
+            continue  # process ended or not visible
         counts["total"] += 1
         counts["threads"] += threads
         if fields[0] in _STATES:
@@ -184,7 +184,7 @@ def _processes(previous, current, elapsed):
             )
     cgroups = None
     if hidden > visible:
-        # Senza root /proc/PID/io degli altri utenti non è leggibile: si passa ai servizi.
+        # Without root, other users' /proc/PID/io is not readable: fall back to services.
         tops.update(_cgroup_io(previous, current, elapsed))
         cgroups = bool(current.get("cgio"))
     for key, rows in tops.items():
@@ -201,11 +201,11 @@ def _processes(previous, current, elapsed):
             )
         elif key in ("read", "write") and cgroups is False:
             counts["top_" + key] = (
-                "N/D · l'I/O per processo richiede root: abilita DefaultIOAccounting=yes "
-                "in systemd per vederlo per servizio"
+                "N/A · per-process I/O needs root: enable DefaultIOAccounting=yes "
+                "in systemd to see it per service"
             )
         elif key in ("read", "write") and cgroups and elapsed:
-            counts["top_" + key] = "Nessuna attività su disco locale nel minuto"
+            counts["top_" + key] = "No local disk activity in the last minute"
 
     return counts
 
@@ -248,24 +248,24 @@ def _valid(name):
 
 
 _RESULTS = {
-    "timeout": "tempo scaduto",
-    "watchdog": "non rispondeva (watchdog)",
-    "signal": "terminato da un segnale",
-    "core-dump": "andato in crash",
-    "oom-kill": "chiuso per memoria esaurita",
-    "start-limit-hit": "troppi riavvii ravvicinati",
-    "resources": "risorse o file mancanti",
-    "dependency": "dipendenza non avviata",
+    "timeout": "timed out",
+    "watchdog": "stopped responding (watchdog)",
+    "signal": "killed by a signal",
+    "core-dump": "crashed",
+    "oom-kill": "killed for running out of memory",
+    "start-limit-hit": "too many restarts in a row",
+    "resources": "missing resources or files",
+    "dependency": "dependency did not start",
 }
 
 
 def _why(props):
-    """Motivo leggibile del fallimento di un'unità."""
+    """Readable reason why a unit failed."""
     result = props.get("Result", "")
     if result == "exit-code":
-        code = props.get("ExecMainStatus")  # assente per mount e timer
-        return "uscito con errore " + code if code else "comando non riuscito"
-    return _RESULTS.get(result, "fallito")
+        code = props.get("ExecMainStatus")  # absent for mounts and timers
+        return "exited with error " + code if code else "command failed"
+    return _RESULTS.get(result, "failed")
 
 
 def _systemd(opts, previous, current, elapsed):
@@ -359,7 +359,7 @@ def _cursor(value):
 
 
 def _journal(previous, current):
-    # Cursore inclusivo per distinguere una coda vuota da un journal inaccessibile.
+    # Inclusive cursor, to tell an empty tail from an unreadable journal.
     cursor = previous.get("cursor")
     if _cursor(cursor):
         current["cursor"] = cursor
@@ -396,7 +396,7 @@ def _journal(previous, current):
             continue
         seen.add(key)
         last = key
-        if last == cursor or not cutoff <= stamp < 253402300800:  # anno <= 9999
+        if last == cursor or not cutoff <= stamp < 253402300800:  # year <= 9999
             continue
         message = record.get("MESSAGE")
         events.append(
@@ -442,7 +442,7 @@ def _syslog(previous, current):
                 if not stat.S_ISREG(info.st_mode):
                     continue
                 identity = [info.st_dev, info.st_ino]
-                offset = info.st_size  # primo accesso: stabilisce solo la posizione
+                offset = info.st_size  # first access: only records the position
                 if isinstance(old, list) and len(old) == 3 and type(old[2]) is int:
                     offset = (
                         old[2]
@@ -454,7 +454,7 @@ def _syslog(previous, current):
         except OSError:
             continue
         events = []
-        # Una riga incompleta resta sul file per il ciclo seguente.
+        # An incomplete line stays in the file for the next cycle.
         for raw in data.split(b"\n", _LIMIT)[:-1]:
             offset += len(raw) + 1
             message = raw[:4096].decode("utf-8", "replace")
@@ -462,14 +462,14 @@ def _syslog(previous, current):
             ident, pid = (tag[1], tag[2] or "") if tag else ("", "")
             events.append((_log_time(message, now), message, None, None, ident, pid))
         if not events and len(data) == _MAX_BYTES:
-            offset += len(data)  # evita di rimanere bloccati su una riga enorme
+            offset += len(data)  # avoids getting stuck on a huge line
         current.pop("cursor", None)
         current.update(syslog=[*identity, offset], syslog_time=now)
         return events
     return None
 
 
-# Solo frammenti letterali ammessi: mai catture libere o contesto del messaggio.
+# Only literal fragments allowed: never free captures or message context.
 _EVENTS = {
     "oom": r"out of memory|oom-kill(?:er)?|oom_reaper|killed process|oom kill",
     "hardware": r"hardware error|machine check|uncorrected error|edac mc|thermal trip|overheat",
@@ -492,17 +492,17 @@ _PATTERNS = [(key, re.compile(expr)) for key, expr in _EVENTS.items()]
 
 
 _LABELS = {
-    "oom": "Memoria esaurita",
+    "oom": "Out of memory",
     "hardware": "Hardware",
-    "storage": "Disco",
-    "auth": "Accesso",
+    "storage": "Disk",
+    "auth": "Login",
     "crash": "Crash",
-    "service": "Servizio",
-    "network": "Rete",
+    "service": "Service",
+    "network": "Network",
     "kernel": "Kernel",
-    "warning": "Avviso kernel",
-    "error": "Errore",
-    "critical": "Critico",
+    "warning": "Kernel warning",
+    "error": "Error",
+    "critical": "Critical",
 }
 _SECRET = re.compile(
     r"(?i)\b(pass(?:word|wd)?|pwd|secret|token|api[_-]?key|auth(?:orization)?|key)"
@@ -512,7 +512,7 @@ _BLOB = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
 
 
 def _clean(message):
-    """Testo leggibile del messaggio, senza segreti evidenti né sequenze lunghe."""
+    """Readable message text, without obvious secrets or long sequences."""
     text = " ".join("".join(c if c.isprintable() else " " for c in message).split())
     text = _SECRET.sub(
         lambda m: m.group(1) + "=***" if m.group(2).strip() else m.group(0), text
@@ -523,7 +523,7 @@ def _clean(message):
 
 def _report(events, messages):
     if events is None:
-        return {"ok": 0, "summary": "Journal non disponibile"}
+        return {"ok": 0, "summary": "Journal not available"}
     result = dict.fromkeys(_EVENTS, 0)
     result.update(ok=1, total=len(events), critical=0, warning=0, error=0)
     lines = []
@@ -541,14 +541,14 @@ def _report(events, messages):
                 category = "critical"
             elif priority == "3":
                 category = (
-                    "error"  # errore generico di un servizio o di un'applicazione
+                    "error"  # generic error of a service or application
                 )
             else:
                 continue
         if category != "critical":
             result[category] += 1
         line = (
-            time.strftime("%d/%m %H:%M:%S", time.localtime(stamp))
+            time.strftime("%m-%d %H:%M:%S", time.localtime(stamp))
             + " · "
             + _LABELS[category]
         )
@@ -563,17 +563,17 @@ def _report(events, messages):
         if result[k]
     ]
     if len(events) == _LIMIT:
-        counts.append("limite di lettura raggiunto")
-    result["summary"] = f"Eventi letti: {len(events)}" + (
-        " · " + ", ".join(counts) if counts else " · nessun errore"
+        counts.append("read limit reached")
+    result["summary"] = f"Events read: {len(events)}" + (
+        " · " + ", ".join(counts) if counts else " · no errors"
     )
     return result
 
 
-# --- Accessi falliti: tentativi reali (non righe di log), finestre mobili 5 min / 1 h / 24 h --------------
+# --- Failed logins: real attempts (not log lines), rolling windows 5 min / 1 h / 24 h --------------
 
-# Un tentativo produce più righe (sshd "Failed password" + PAM "authentication failure" + "Invalid user"):
-# si raggruppa per processo e si conta il massimo, così un tentativo vale 1.
+# One attempt produces several lines (sshd "Failed password" + PAM "authentication failure" + "Invalid user"):
+# they are grouped by process and the maximum is counted, so one attempt counts as 1.
 _AUTH_FAILED = (
     re.compile(
         r"failed (?:password|publickey|keyboard-interactive(?:/pam)?|none) for (?:invalid user )?(\S+) from (\S+)"
@@ -601,23 +601,23 @@ def _service(ident, pam):
     if name.startswith("sshd"):
         return "SSH"
     if name.startswith(("pvedaemon", "pveproxy", "proxmox")):
-        return "web Proxmox"
+        return "Proxmox web"
     if name in ("login", "agetty"):
         return "console"
-    return _SAFE.sub("", name)[:24] or "sconosciuto"
+    return _SAFE.sub("", name)[:24] or "unknown"
 
 
 def _parse_auth(text):
-    """(tipo, utente, origine) di una riga di accesso fallito, oppure None."""
+    """(kind, user, source) of a failed-login line, or None."""
     for n, regex in enumerate(_AUTH_FAILED):
         m = regex.search(text)
         if m:
             if n == 0:
                 return "failed", m[1], m[2]
             if n == 1:
-                return "failed", m[2], m[1] or "locale"
+                return "failed", m[2], m[1] or "local"
             if n == 2:
-                return "failed", m[2] + ">" + m[1], "locale"
+                return "failed", m[2] + ">" + m[1], "local"
             return "failed", m[2], m[1]
     m = _AUTH_SUDO.search(text)
     if m:
@@ -632,12 +632,12 @@ def _parse_auth(text):
 
 
 def _access(events, previous, current, messages):
-    """Conta i tentativi di accesso falliti e mantiene lo storico per finestre mobili."""
+    """Counts failed login attempts and keeps the history for rolling windows."""
     now = time.time()
     if events is None:
         return {
             "ok": 0,
-            "last": "Log non leggibili: reinstalla il collector con --with-journal",
+            "last": "Logs not readable: reinstall the collector with --with-journal",
         }
     groups = {}
     for stamp, message, _priority, _transport, *extra in events:
@@ -680,7 +680,7 @@ def _access(events, previous, current, messages):
         if src and (not g["src"] or kind == "failed"):
             g["src"] = src
         g["stamp"] = max(g["stamp"], stamp)
-    # Righe dello stesso tentativo divise tra due cicli: si sottrae quanto già contato.
+    # Lines of the same attempt split across two cycles: subtract what was already counted.
     before = (
         previous.get("auth_pids") if isinstance(previous.get("auth_pids"), dict) else {}
     )
@@ -734,11 +734,11 @@ def _access(events, previous, current, messages):
         counts[minute] = counts.get(minute, 0) + n
         if messages:
             service = _service(g["ident"], g["pam_service"])
-            remote = service in ("SSH", "web Proxmox")
+            remote = service in ("SSH", "Proxmox web")
             row = [
                 round(g["stamp"]),
                 _who(g["user"]) or "?",
-                _who(g["src"]) or ("?" if remote else "locale"),
+                _who(g["src"]) or ("?" if remote else "local"),
                 service,
             ]
             recent.extend([row] * min(n, 20))
@@ -757,18 +757,18 @@ def _access(events, previous, current, messages):
     }
     if not messages:
         result["last"] = (
-            "dettagli disattivati (journal_messages=false)"
+            "details turned off (journal_messages=false)"
             if result["day"]
-            else "nessun tentativo fallito nelle ultime 24 ore"
+            else "no failed attempts in the last 24 hours"
         )
         return result
     if recent:
         stamp, user, src, service = recent[-1]
         result["last"] = (
-            time.strftime("%d/%m %H:%M", time.localtime(stamp))
-            + f" · utente {user} da {src} · {service}"
+            time.strftime("%m-%d %H:%M", time.localtime(stamp))
+            + f" · user {user} from {src} · {service}"
         )
-        # Per origine (indirizzo e servizio): uno scanner prova molti nomi utente dallo stesso indirizzo.
+        # By source (address and service): a scanner tries many user names from the same address.
         top = collections.Counter((r[2], r[3]) for r in recent).most_common(8)
         parts = []
         for (src, service), count in top:
@@ -778,18 +778,18 @@ def _access(events, previous, current, messages):
                 )
             )
             names = ", ".join(users[:3]) + (
-                f" e altri {len(users) - 3}" if len(users) > 3 else ""
+                f" and {len(users) - 3} more" if len(users) > 3 else ""
             )
             parts.append(f"{src} ({service}) ×{count}: {names}")
         result["top"] = " · ".join(parts)
     else:
-        result["last"] = "nessun tentativo fallito nelle ultime 24 ore"
+        result["last"] = "no failed attempts in the last 24 hours"
         result["top"] = "—"
     return result
 
 
 def collect(config):
-    """Restituisce un campione; una sola istanza per directory di stato."""
+    """Returns one sample; a single instance per state directory."""
     opts = config.get("ops", {})
     if not isinstance(opts, dict):
         opts = {}
@@ -826,9 +826,9 @@ def collect(config):
     journal = result["journal"] = _report(events, messages)
     result["access"] = _access(events, previous, current, messages)
     if "syslog" in current:
-        journal.pop("critical", None)  # i log testuali non garantiscono la priorità
+        journal.pop("critical", None)  # text logs do not guarantee the priority
         journal["summary"] = "syslog: " + journal["summary"]
     if path is None or not _save(path, current):
-        result["journal"] = {"ok": 0, "summary": "Stato non scrivibile"}
-        result["access"] = {"ok": 0, "last": "Stato non scrivibile"}
+        result["journal"] = {"ok": 0, "summary": "State not writable"}
+        result["access"] = {"ok": 0, "last": "State not writable"}
     return result

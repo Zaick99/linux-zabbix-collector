@@ -80,7 +80,7 @@ class HardwareTest(unittest.TestCase):
             self.assertEqual(hw._ceph(hw._Commands())[0]["ok"], 0)
             del self.outputs["ceph health"]
             row, = hw._ceph(hw._Commands())
-            self.assertEqual(row["state"], "non risponde")
+            self.assertEqual(row["state"], "not responding")
             self.assertNotIn("ok", row)
         cached = hw._cached({"pools": [{"id": "ceph:cluster", "kind": "ceph", "state": "HEALTH_OK", "ok": 1}]}, "pools")
         self.assertEqual(cached["ceph:cluster"]["ok"], 1)

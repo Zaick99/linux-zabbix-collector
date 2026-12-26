@@ -1,4 +1,4 @@
-# Esportazioni di produzione e dati locali: non pubblicare
+# Production exports and local data: do not publish
 /backup/
 /dist/
 .env

@@ -133,7 +133,7 @@ class ExtrasTest(unittest.TestCase):
                 "Conf libc6 (2.41-12 Debian:13.2/stable [amd64])\n")
         row = extras._apt_parse(text, 7200)
         self.assertEqual((row["updates"], row["security"]), (2, 1))
-        self.assertIn("2 h fa", row["detail"])
+        self.assertIn("2 h ago", row["detail"])
         self.assertIn("apt update", extras._apt_parse("", 5 * 86400)["detail"])
 
     def test_proxmox_guests_and_vzdump_without_root(self):
@@ -162,7 +162,7 @@ class ExtrasTest(unittest.TestCase):
             with patch.object(extras, "ROOT", root), patch.object(extras, "CGROUP", cg), \
                     patch("os.cpu_count", return_value=2):
                 rows, sample = extras._proxmox_guests({}, 1000)
-                (vm / "cpu.stat").write_text("usage_usec 61000000\n")  # 60 s CPU in 60 s su 2 vCPU
+                (vm / "cpu.stat").write_text("usage_usec 61000000\n")  # 60 s CPU in 60 s on 2 vCPUs
                 (ct / "memory.events").write_text("oom_kill 1\n")
                 rows, sample = extras._proxmox_guests({"guests": sample}, 1060)
                 by = {r["id"]: r for r in rows}
@@ -189,7 +189,7 @@ class ExtrasTest(unittest.TestCase):
             self.assertEqual((vz["vzdump 100"]["ok"], vz["vzdump 100"]["age"], vz["vzdump 100"]["duration"]), (1, 3600, 60))
             self.assertEqual((vz["vzdump 101"]["ok"], vz["vzdump 101"]["failures"]), (0, 1))
             self.assertIn("storage 'nas' is not online", vz["vzdump 101"]["detail"])
-            with patch.object(extras, "PVE_TASKS", root / "assente"):
+            with patch.object(extras, "PVE_TASKS", root / "missing"):
                 self.assertIsNone(extras._vzdump(0))
 
     def test_reboot_reason_lists_packages(self):
@@ -201,7 +201,7 @@ class ExtrasTest(unittest.TestCase):
             with patch.object(extras, "ROOT", root):
                 row = extras._maintenance({"file": "x.json"})
         self.assertEqual(row["reboot"], 1)
-        self.assertEqual(row["detail"], "Riavvio consigliato · pacchetti aggiornati: proxmox-kernel-7.0, libc6")
+        self.assertEqual(row["detail"], "Reboot recommended · updated packages: proxmox-kernel-7.0, libc6")
 
     def test_firewall_from_systemd_units(self):
         with patch.object(extras, "_firewall_units", return_value=["nftables"]):
@@ -221,11 +221,11 @@ class ExtrasTest(unittest.TestCase):
             value = self.collect(maintenance={})
             self.assertEqual(value, {"maintenance": {"reboot": 1, "kernel": "6.10.1-amd64",
                                                       "updates": 6, "security": 2,
-                                                       "detail": "apt · Riavvio consigliato · segnalato dal sistema (/run/reboot-required)"}})
+                                                       "detail": "apt · Reboot recommended · flagged by the system (/run/reboot-required)"}})
             os.utime(path, (1, 1))
             self.assertEqual(self.collect(maintenance={}),
                              {"maintenance": {"reboot": 1, "kernel": "6.10.1-amd64",
-                                      "detail": "Riavvio consigliato · segnalato dal sistema (/run/reboot-required)"}})
+                                      "detail": "Reboot recommended · flagged by the system (/run/reboot-required)"}})
 
     def test_security_signals_no_usernames_addresses_or_implicit_policy(self):
         self.host_file("etc/passwd", "root:x:0:0::/:/bin/sh\nadmin:x:0:1::/:/bin/bash\nuser:x:99:2::::\n")

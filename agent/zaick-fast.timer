@@ -1,5 +1,5 @@
 [Unit]
-Description=Zaick Linux | aggiornamento fast
+Description=Zaick Linux | fast refresh
 [Timer]
 OnBootSec=45s
 OnUnitActiveSec=60s

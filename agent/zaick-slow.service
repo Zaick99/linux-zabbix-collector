@@ -1,5 +1,5 @@
 [Unit]
-Description=Zaick Linux | raccolta slow
+Description=Zaick Linux | slow collection
 After=local-fs.target
 [Service]
 Type=oneshot
@@ -11,7 +11,7 @@ Environment=LC_ALL=C
 StateDirectory=zaick-linux
 StateDirectoryMode=0700
 ExecStart=/usr/bin/python3 -B -E -s /usr/local/lib/zaick-linux/collector.py slow
-# Niente namespace di mount: compatibile con container LXC senza nesting.
+# No mount namespace: works in LXC containers without nesting.
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 RestrictSUIDSGID=yes

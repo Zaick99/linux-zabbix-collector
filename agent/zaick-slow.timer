@@ -1,5 +1,5 @@
 [Unit]
-Description=Zaick Linux | aggiornamento slow
+Description=Zaick Linux | slow refresh
 [Timer]
 OnBootSec=45s
 OnUnitActiveSec=300s

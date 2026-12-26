@@ -194,15 +194,15 @@ def _ubuntu_counts(ttl):
 
 
 def _apt_parse(text, lists_age=None):
-    """Conta i pacchetti da una simulazione apt-get, senza privilegi."""
+    """Counts packages from an apt-get simulation, without privileges."""
     installs = [line for line in text.splitlines() if line.startswith("Inst ")]
     security = [line for line in installs if re.search(r"\(.*securi", line, re.I)]
     row = {"updates": len(installs), "security": len(security)}
-    note = f"{len(installs)} aggiornamenti disponibili, {len(security)} di sicurezza"
+    note = f"{len(installs)} updates available, {len(security)} security"
     if lists_age is not None:
         hours = int(lists_age // 3600)
-        note += f"; elenco pacchetti aggiornato {hours} h fa" if hours < 48 else \
-            f"; elenco pacchetti vecchio di {hours // 24} giorni: esegui apt update"
+        note += f"; package list refreshed {hours} h ago" if hours < 48 else \
+            f"; package list {hours // 24} days old: run apt update"
     row["detail"] = note
     return row
 
@@ -251,17 +251,17 @@ def _maintenance(options):
                         pkgs.append(line)
             except OSError:
                 pass
-            reasons.append("pacchetti aggiornati: " + ", ".join(pkgs[:6]) + (" …" if len(pkgs) > 6 else "")
-                           if pkgs else "segnalato dal sistema (/run/reboot-required)")
+            reasons.append("updated packages: " + ", ".join(pkgs[:6]) + (" …" if len(pkgs) > 6 else "")
+                           if pkgs else "flagged by the system (/run/reboot-required)")
         elif (ROOT / "etc/debian_version").is_file():
             row.setdefault("reboot", 0)
     except OSError:
         pass
     running = os.uname().release if ROOT == Path("/") else None
     if running and row.get("kernel") and row["kernel"] != running:
-        reasons.append(f"kernel installato {row['kernel']}, in esecuzione {running}")
+        reasons.append(f"kernel installed {row['kernel']}, running {running}")
     if reasons:
-        note = "Riavvio consigliato · " + " · ".join(reasons)
+        note = "Reboot recommended · " + " · ".join(reasons)
         row["detail"] = (row["detail"] + " · " + note if row.get("detail") else note)[:240]
     return row
 
@@ -315,7 +315,7 @@ _FIREWALLS = ("nftables", "ufw", "firewalld", "netfilter-persistent", "iptables"
 
 
 def _firewall_units():
-    """Servizi firewall attivi secondo systemd; le regole richiedono root e non sono lette."""
+    """Firewall services active according to systemd; the rules need root and are not read."""
     if ROOT != Path("/"):
         return None
     active = []
@@ -339,8 +339,8 @@ def _security(options):
         _detail(row, data)
     elif "file" not in options and (units := _firewall_units()) is not None:
         row["firewall"] = "active" if units else "inactive"
-        row["detail"] = ("Firewall attivo: " + ", ".join(units) if units else
-                         "Nessun servizio firewall attivo sulla macchina (può essere gestito da Proxmox o dal router)")
+        row["detail"] = ("Firewall active: " + ", ".join(units) if units else
+                         "No firewall service active on the machine (it may be handled by Proxmox or the router)")
     try:
         with (ROOT / "etc/passwd").open("rb") as stream:
             ids = [line.split(b":", 3)[2] for line in stream if line.count(b":") >= 3]
@@ -570,7 +570,7 @@ if __name__ == "__main__":
     sys.exit(_main(sys.argv[1:]))
 
 
-# --- Proxmox VE: guest in esecuzione e backup vzdump, senza privilegi --------------------------
+# --- Proxmox VE: running guests and vzdump backups, without privileges --------------------------
 
 CGROUP = Path("/sys/fs/cgroup")
 PVE_TASKS = Path("/var/log/pve/tasks")
@@ -606,7 +606,7 @@ def _io_bytes(path):
 
 
 def _nic_bytes(prefix):
-    """Byte visti dall'host sulle interfacce tap/veth del guest: rx guest = tx host."""
+    """Bytes seen by the host on the guest's tap/veth interfaces: guest rx = host tx."""
     rx = tx = 0
     found = False
     for nic in sorted((ROOT / "sys/class/net").glob(prefix + "i*")):
@@ -640,7 +640,7 @@ def _ct_name(vmid):
 
 
 def _guests():
-    """Guest Proxmox in esecuzione dai cgroup v2 (leggibili da utenti non privilegiati)."""
+    """Running Proxmox guests from cgroup v2 (readable by unprivileged users)."""
     found = []
     for scope in sorted((CGROUP / "qemu.slice").glob("*.scope")):
         vmid = scope.name[:-6]
@@ -680,7 +680,7 @@ def _proxmox_guests(state, now):
         row["oom"] = int(new_oom)
         row["bad"] = int(new_oom)
         rows.append(row)
-    # Un guest visto prima e ora assente: spento o migrato. Resta visibile come "fermo", non è un guasto.
+    # A guest seen before and now gone: shut down or migrated. It stays visible as stopped, not as a failure.
     for gid, old in prior.items():
         if gid not in sample and isinstance(old, list) and len(old) == 3 and now - old[0] < 7 * 86400:
             rows.append({"id": gid, "state": "exited", "bad": 0, "oom": 0})
@@ -692,7 +692,7 @@ _UPID = re.compile(r"^UPID:[^:]+:[0-9A-F]{8}:[0-9A-F]{8,9}:([0-9A-F]{8}):vzdump:
 
 
 def _vzdump(now, max_age=86400 * 8):
-    """Esito dei backup vzdump per guest dal registro attività di Proxmox (se leggibile)."""
+    """Outcome of vzdump backups per guest from the Proxmox task log (if readable)."""
     try:
         lines = (PVE_TASKS / "index").read_text(errors="replace").splitlines()[-2000:]
     except OSError:
@@ -736,6 +736,6 @@ def _vzdump(now, max_age=86400 * 8):
             row["age"] = now - good[-1][0]
             row["duration"] = good[-1][2]
         last = runs[-1]
-        row["detail"] = ("Ultimo backup riuscito" if last[1] else "Ultimo backup fallito: " + last[3])[:240]
+        row["detail"] = ("Last backup succeeded" if last[1] else "Last backup failed: " + last[3])[:240]
         rows.append(row)
     return rows

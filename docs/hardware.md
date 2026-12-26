@@ -1,105 +1,105 @@
-# Hardware: dischi, GPU e pool
+# Hardware: disks, GPUs and pools
 
-`agent/hardware.py` richiede Python ≥ 3.9 e solo la libreria standard. Il
-collector `slow` lo chiama ogni cinque minuti come `zabbix`. Non servono
-`sudo`, `system.run`, accesso ai dischi per l’agente o collegamenti di rete.
-Per disattivarlo, impostare `"enable_hardware": false` nel file JSON esistente
-`/etc/zaick-linux/config.json`. Il modulo non ricava dal file comandi, argomenti
-né percorsi. **SMART è facoltativo e rimane vuoto senza uno snapshot valido.**
+`agent/hardware.py` needs Python ≥ 3.9 and only the standard library. The
+`slow` collector calls it every five minutes as `zabbix`. It needs no `sudo`,
+no `system.run`, no disk access for the agent and no network connections.
+To turn it off, set `"enable_hardware": false` in the existing JSON file
+`/etc/zaick-linux/config.json`. The module takes no commands, arguments or
+paths from the file. **SMART is optional and stays empty without a valid snapshot.**
 
-Verifica locale, come utente dell’agente, dalla directory che contiene `hardware.py`:
+Local check, as the agent user, from the directory that holds `hardware.py`:
 
 ```sh
 python3 -B -c 'import hardware, json; print(json.dumps(hardware.collect({}), indent=2))'
 ```
 
-Il risultato include sempre `smart`, `gpu`, `pools` (liste), `gpu_count` (numero)
-e `gpu_models` (stringa). Una lista vuota indica che non sono stati rilevati
-oggetti: non dimostra che siano sani. Una metrica non disponibile **manca**;
-non sostituirla con zero nei controlli Zabbix. Gli ID sono univoci per lista e
-usano solo `[-a-zA-Z0-9._:+]`. I nomi di dispositivo, a differenza dei numeri
-di serie, possono cambiare dopo un riavvio o una sostituzione.
+The result always includes `smart`, `gpu`, `pools` (lists), `gpu_count` (number)
+and `gpu_models` (string). An empty list means no objects were detected: it does
+not prove they are healthy. A metric that is not available is **missing**; do not
+replace it with zero in Zabbix checks. IDs are unique per list and use only
+`[-a-zA-Z0-9._:+]`. Device names, unlike serial numbers, can change after a
+reboot or a replacement.
 
-## Raccolta senza privilegi
+## Collection without privileges
 
-- **GPU**: `id` è l’indirizzo PCI, es. `0000:01:00.0`. `nvidia-smi` fornisce
-  i dati NVIDIA, sysfs quelli AMD (`gpu_busy_percent`, VRAM, `temp1_input`).
-  Per gli altri controller video PCI il modulo usa `lspci` se presente, altrimenti
-  il nome esposto dal kernel o gli ID del produttore e del dispositivo. Anche
-  display virtuali e controller di gestione possono apparire nell’inventario.
-  `model`, `temp` (°C), `util` (%), `vram` e `used` (byte), `pused` (% della
-  VRAM) dipendono dal driver. La `vram` complessiva compare solo se la capacità
-  è nota per **tutte** le GPU e ne è presente almeno una.
-- **Pool**: `id` include `kind`; `state` descrive lo stato, `ok` vale 1 per uno
-  stato considerato regolare, 0 per un problema rilevato. `pused`, `metadata` e
-  `progress` sono percentuali. `errors` ha un significato diverso per ciascun
-  tipo: valutarlo separatamente da `ok`. `detail` riporta i dati tecnici.
+- **GPU**: `id` is the PCI address, e.g. `0000:01:00.0`. `nvidia-smi` provides
+  the NVIDIA data, sysfs the AMD data (`gpu_busy_percent`, VRAM, `temp1_input`).
+  For other PCI video controllers the module uses `lspci` if present, otherwise
+  the name exposed by the kernel or the vendor and device IDs. Virtual displays
+  and management controllers can also show up in the inventory.
+  `model`, `temp` (°C), `util` (%), `vram` and `used` (bytes), `pused` (% of
+  VRAM) depend on the driver. The total `vram` only shows up if the capacity is
+  known for **all** GPUs and there is at least one.
+- **Pools**: `id` includes `kind`; `state` describes the state, `ok` is 1 for a
+  state considered normal, 0 for a detected problem. `pused`, `metadata` and
+  `progress` are percentages. `errors` means something different for each type:
+  look at it separately from `ok`. `detail` holds the technical data.
 
-| Tipo e ID | Fonti e interpretazione |
+| Type and ID | Sources and meaning |
 | --- | --- |
-| `md:md0` | `/sys/block/md*/md`: stato dell’array, livello, membri, dischi mancanti, operazione, velocità e avanzamento della sincronizzazione. Degradato o inattivo → `ok=0`; `errors` è `mismatch_cnt`, non un conteggio di dischi guasti. Nessuna percentuale di riempimento del filesystem. |
-| `zfs:tank` | `zpool list` e `zpool status -p`: allocato/dimensione, salute, scrub o resilver con avanzamento e tempo se disponibili. `errors` somma READ/WRITE/CKSUM della riga del pool, senza sommare di nuovo i vdev. Stato diverso da ONLINE o errori dati permanenti → `ok=0`. Solo pool importati. |
-| `btrfs:<UUID>` | `/sys/fs/btrfs`: una voce per filesystem con statistiche di allocazione. `pused` stima i byte fisici usati (dati, metadati e sistema, incluse copie) rispetto alla capacità dei dispositivi; non equivale a `df`, specie con partizioni parzialmente utilizzate o profili misti. `metadata` è la quota usata dei blocchi logici di metadati allocati. `errors` somma i contatori persistenti dei dispositivi se completi. Dispositivi mancanti, errori o errori non correggibili nell’ultimo scrub → `ok=0`. Se leggibile, `/var/lib/btrfs/scrub.status.<UUID>` v1 descrive l’ultimo scrub registrato: `incomplete` non prova che sia ancora in esecuzione. |
-| `lvm:vg:lv` | `lvs --reportformat json`: thin pool, cache, cache pool, mirror e RAID visibili, non singoli LV lineari o thin. Percentuali dati/metadati e copia, sincronizzazione e mismatch RAID se esposti. LV inattivo, flag di salute anomalo o thin pool pieno → `ok=0`. |
+| `md:md0` | `/sys/block/md*/md`: array state, level, members, missing disks, operation, speed and sync progress. Degraded or inactive → `ok=0`; `errors` is `mismatch_cnt`, not a count of failed disks. No filesystem fill percentage. |
+| `zfs:tank` | `zpool list` and `zpool status -p`: allocated/size, health, scrub or resilver with progress and time when available. `errors` adds up READ/WRITE/CKSUM of the pool line, without adding the vdevs again. State other than ONLINE or permanent data errors → `ok=0`. Imported pools only. |
+| `btrfs:<UUID>` | `/sys/fs/btrfs`: one entry per filesystem with allocation statistics. `pused` estimates the physical bytes used (data, metadata and system, copies included) against the device capacity; it is not the same as `df`, especially with partly used partitions or mixed profiles. `metadata` is the used share of the allocated logical metadata blocks. `errors` adds up the persistent device counters when complete. Missing devices, errors or uncorrectable errors in the last scrub → `ok=0`. If readable, `/var/lib/btrfs/scrub.status.<UUID>` v1 describes the last recorded scrub: `incomplete` does not prove it is still running. |
+| `lvm:vg:lv` | `lvs --reportformat json`: visible thin pools, caches, cache pools, mirrors and RAIDs, not single linear or thin LVs. Data/metadata and copy percentages, RAID sync and mismatches when exposed. Inactive LV, abnormal health flag or full thin pool → `ok=0`. |
 
-Gli strumenti esterni sono opzionali. Il limite è 1,5 s per comando, con un
-budget complessivo di 5 s per i processi esterni della raccolta ordinaria.
-Il limite non copre letture bloccate nel kernel. Strumenti assenti, opzioni
-non supportate, permessi insufficienti o timeout possono dare risultati
-parziali. Nessun comando avvia scrub, ricostruzioni o test SMART.
+External tools are optional. The limit is 1.5 s per command, with an overall
+budget of 5 s for the external processes of the regular collection. The limit
+does not cover reads stuck in the kernel. Missing tools, unsupported options,
+insufficient permissions or timeouts can give partial results. No command starts
+scrubs, rebuilds or SMART tests.
 
-## Snapshot privilegiato opzionale
+## Optional privileged snapshot
 
-Non è installato né attivato automaticamente. Se serve, usare il runner
-separato `hardware.py --snapshot` con `smartctl` dotato di output JSON
-(smartmontools); raccoglie anche ZFS e LVM se gli strumenti sono presenti.
-Il runner non accetta altri argomenti. L’agente non richiama il runner né
-`smartctl`. Il timer non raccoglie dati GPU e non modifica il sistema di storage.
+It is not installed or turned on automatically. If you need it, use the separate
+runner `hardware.py --snapshot` with a `smartctl` that has JSON output
+(smartmontools); it also collects ZFS and LVM if the tools are there. The runner
+accepts no other arguments. The agent calls neither the runner nor `smartctl`.
+The timer does not collect GPU data and does not change the storage system.
 
-Lo snapshot è un oggetto JSON UTF-8 con le liste normalizzate `smart` e `pools`.
-È possibile produrlo anche con un servizio locale fidato rispettando lo stesso
-schema, non con l’output grezzo di `smartctl`. Il percorso è fisso:
-`/run/zaick-linux/hardware.json`. Directory e file devono appartenere a root,
-non essere link e non essere scrivibili da gruppo o altri. Il lettore ignora
-file non regolari, maggiori di 1 MiB, più vecchi di 900 s o con data futura
-oltre 30 s. La pubblicazione usa un file temporaneo nella stessa directory e
-`os.replace`. A parità di ID prevale il record del pool raccolto direttamente.
-Un ID ripetuto nello snapshot viene contato una volta sola.
+The snapshot is a UTF-8 JSON object with the normalized `smart` and `pools` lists.
+It can also be produced by a trusted local service that follows the same schema,
+not with the raw output of `smartctl`. The path is fixed:
+`/run/zaick-linux/hardware.json`. Directory and file must belong to root, must not
+be links and must not be writable by the group or others. The reader ignores
+files that are not regular, larger than 1 MiB, older than 900 s or dated more
+than 30 s in the future. Publishing uses a temporary file in the same directory
+and `os.replace`. For the same ID, the pool record collected directly wins.
+An ID repeated in the snapshot is counted only once.
 
-**SMART**: il runner legge da `/sys/block` solo i dischi `sd[a-z]+` di tipo
-SCSI 0 e il primo namespace in ordine lessicografico per ciascun `nvmeX`.
-Sono esclusi partizioni, loop, device mapper, array md e controller RAID che
-richiedono opzioni specifiche. `-n standby` per i dischi `sd*` limita i
-risvegli, ma alcuni bridge USB o controller possono comunque svegliare un
-disco. I dischi in standby o senza misure utili possono mancare. Il runner
-limita ogni comando a 5 s e l’insieme dei comandi a 110 s; con molti dischi
-lenti gli ultimi potrebbero non essere interrogati.
+**SMART**: from `/sys/block` the runner reads only the `sd[a-z]+` disks of SCSI
+type 0 and the first namespace, in lexical order, of each `nvmeX`. Partitions,
+loops, device mapper, md arrays and RAID controllers that need specific options
+are left out. `-n standby` for `sd*` disks limits wake-ups, but some USB bridges
+or controllers can still wake a disk. Disks in standby or with no useful
+measurements can be missing. The runner limits each command to 5 s and all the
+commands together to 110 s; with many slow disks the last ones might not be
+queried.
 
-- `id` (es. `sda`), `model`, `kind` (`HDD`, `SSD` o `NVMe` quando identificabile).
-- `ok`: 1 se SMART ha restituito un esito positivo, 0 se negativo; non viene
-  dedotto dal solo codice di uscita. `temp` in °C, `hours` in ore, `powercycles`
-  in cicli di alimentazione.
-- `reallocated`, `pending`, `uncorrectable`, `crc`: valori grezzi ATA degli
-  attributi 5, 197, 198 e 199. Verificarne la semantica per il modello usato.
-- `wear`: percentuale di vita consumata riportata dal dispositivo (può superare
-  100). Per SSD con `Media_Wearout_Indicator`, in assenza della percentuale
-  esplicita, è una stima pari a 100 meno il valore normalizzato.
-- NVMe: `spare` (% di riserva), `critical` (maschera di avviso), `media_errors`
-  ed `unsafe` (errori dei supporti e arresti non sicuri).
+- `id` (e.g. `sda`), `model`, `kind` (`HDD`, `SSD` or `NVMe` when it can be identified).
+- `ok`: 1 if SMART returned a passing result, 0 if failing; it is not inferred
+  from the exit code alone. `temp` in °C, `hours` in hours, `powercycles` in
+  power cycles.
+- `reallocated`, `pending`, `uncorrectable`, `crc`: raw ATA values of attributes
+  5, 197, 198 and 199. Check their meaning for the model in use.
+- `wear`: percentage of life used as reported by the device (it can go above
+  100). For SSDs with `Media_Wearout_Indicator`, when there is no explicit
+  percentage, it is an estimate equal to 100 minus the normalized value.
+- NVMe: `spare` (% of spare), `critical` (warning mask), `media_errors` and
+  `unsafe` (media errors and unsafe shutdowns).
 
-### Attivazione manuale su systemd
+### Manual setup on systemd
 
-Verificare il percorso di Python, l’esistenza del gruppo `zabbix` e la proprietà
-root del modulo e delle directory che lo contengono: **nessun utente non
-privilegiato deve poterli modificare**. Riservare `/run/zaick-linux` a dati
-pubblicati da root; non usarla come cache scrivibile dall’agente. Salvare i
-due esempi seguenti come file di root nella directory `/etc/systemd/system/`.
+Check the Python path, that the `zabbix` group exists and that the module and the
+directories holding it are owned by root: **no unprivileged user must be able to
+change them**. Keep `/run/zaick-linux` for data published by root; do not use it
+as a cache the agent can write to. Save the two examples below as root-owned
+files in `/etc/systemd/system/`.
 
 `zaick-linux-hardware.service`:
 
 ```ini
 [Unit]
-Description=Zaick Linux - snapshot SMART e pool
+Description=Zaick Linux - SMART and pool snapshot
 
 [Service]
 Type=oneshot
@@ -124,7 +124,7 @@ RestrictAddressFamilies=AF_UNIX AF_NETLINK
 
 ```ini
 [Unit]
-Description=Zaick Linux - aggiorna hardware ogni cinque minuti
+Description=Zaick Linux - refresh hardware every five minutes
 
 [Timer]
 OnBootSec=1min
@@ -136,7 +136,7 @@ Unit=zaick-linux-hardware.service
 WantedBy=timers.target
 ```
 
-Da una shell di amministrazione, **solo se si vuole il timer**:
+From an admin shell, **only if you want the timer**:
 
 ```sh
 systemctl daemon-reload
@@ -145,27 +145,27 @@ stat -c '%U:%G %a %n' /run/zaick-linux /run/zaick-linux/hardware.json
 systemctl enable --now zaick-linux-hardware.timer
 ```
 
-Attesi `root:zabbix` e permessi `750` sulla directory, `640` sul file. Ripetere
-la verifica del collector come `zabbix`. In caso di problemi controllare
-`journalctl -u zaick-linux-hardware.service` e l’accesso agli strumenti. Un
-file vuoto di misure è possibile anche con servizio riuscito. Per disattivare:
-`systemctl disable --now zaick-linux-hardware.timer`; lo snapshot residuo
-scade da solo. Disabilitare il modulo nel collector non arresta il timer.
+Expect `root:zabbix` and permissions `750` on the directory, `640` on the file.
+Repeat the collector check as `zabbix`. If something goes wrong, check
+`journalctl -u zaick-linux-hardware.service` and access to the tools. A file with
+no measurements is possible even when the service succeeds. To turn it off:
+`systemctl disable --now zaick-linux-hardware.timer`; the leftover snapshot
+expires on its own. Turning the module off in the collector does not stop the timer.
 
-### Test senza hardware dedicato
+### Tests without dedicated hardware
 
-Dalla radice del progetto, senza privilegi e senza dipendenze Python esterne:
+From the project root, without privileges and without external Python dependencies:
 
 ```sh
 python3 -B -m unittest discover -s tests -p test_hardware.py -v
 ```
 
-I test usano dati di prova locali e simulano i programmi esterni; non leggono
-né modificano i dischi dell’host e non installano unità.
+The tests use local sample data and simulate the external programs; they neither
+read nor change the host's disks and do not install units.
 
 ### smartd
 
-Se `install.sh --with-hardware` installa `smartmontools`, spegne il demone `smartd` che il pacchetto avvia da solo:
-senza un programma di posta prova a mandare email a root e scrive nel journal errori critici («Your system does not have /usr/bin/mail»).
-I controlli SMART li fa il timer `zaick-linux-hardware`. Se `smartd` era già installato prima, resta com'è.
-Per riattivarlo: `systemctl enable --now smartmontools`.
+If `install.sh --with-hardware` installs `smartmontools`, it turns off the `smartd` daemon that the package starts by itself:
+without a mail program it tries to email root and writes critical errors to the journal ("Your system does not have /usr/bin/mail").
+The `zaick-linux-hardware` timer does the SMART checks. If `smartd` was already installed before, it stays as it was.
+To turn it back on: `systemctl enable --now smartmontools`.

@@ -1,4 +1,4 @@
-"""Prove offline del collettore operativo; nessun servizio reale."""
+"""Offline tests of the operational collector; no real services."""
 
 import json
 import os
@@ -62,11 +62,11 @@ class OpsTest(unittest.TestCase):
         fields = [state] + [0] * 10 + [user, kernel, 0, 0, 0, 0, threads, 0, start, 0, rss]
         text = f"{n} ({name}) " + " ".join(map(str, fields)) + "\n"
         (directory / "stat").write_text(text)
-        (directory / "cmdline").write_text("argomento-riservato")
+        (directory / "cmdline").write_text("private-argument")
         if io:
             (directory / "io").write_text(f"read_bytes: {io[0]}\nwrite_bytes: {io[1]}\n")
 
-    def test_stati_e_classifiche_senza_argomenti(self):
+    def test_states_and_rankings_without_arguments(self):
         for n, state in enumerate("RDSISTtZSSSS", 1):
             self.pid(n, state, name=f"task{n}", rss=n)
         self.pid(13, name="a ) b\nc", threads=9, rss=13)
@@ -75,15 +75,15 @@ class OpsTest(unittest.TestCase):
         for key, value in dict(running=1, blocked=1, sleeping=8, stopped=2,
                                zombie=1, total=13, threads=33).items():
             self.assertEqual(p[key], value, key)
-        self.assertNotIn("argomento-riservato", repr(p))
+        self.assertNotIn("private-argument", repr(p))
         self.assertEqual(len(p["top_ram"].splitlines()), 10)
         self.assertIn("(13)", p["top_threads"].splitlines()[0])
         self.assertIn(str(13 * os.sysconf("SC_PAGE_SIZE")), p["top_ram"].splitlines()[0])
         self.assertIn("task12 (12)", p["top_ram"].splitlines()[1])
         self.assertNotIn("top_cpu", p)
-        self.assertTrue(p["top_read"].startswith("N/D"))  # nessun dato non diventa "zero"
+        self.assertTrue(p["top_read"].startswith("N/A"))  # no data does not become "zero"
 
-    def test_delta_cpu_io_riuso_pid_e_riavvio(self):
+    def test_cpu_io_delta_pid_reuse_and_reboot(self):
         ticks = os.sysconf("SC_CLK_TCK")
         self.pid(7, name="worker", user=10, io=(100, 200))
         self.pid(8, start=2, io=(0, 0))
@@ -105,24 +105,24 @@ class OpsTest(unittest.TestCase):
         self.now += 1
         self.assertNotIn("top_read", self.collect()["process"])
 
-    def test_io_per_servizio_senza_root(self):
+    def test_io_per_service_without_root(self):
         cg = self.root / "cgroup"
         unit = cg / "system.slice/qbittorrent-nox.service"
         unit.mkdir(parents=True)
         (unit / "io.stat").write_text("8:0 rbytes=1000 wbytes=0 rios=1 wios=0\n")
-        self.pid(7, name="qbittorrent-nox")  # /proc/7/io non leggibile
+        self.pid(7, name="qbittorrent-nox")  # /proc/7/io not readable
         self.collect()
         self.now += 10
         (unit / "io.stat").write_text("8:0 rbytes=1000 wbytes=0\n8:16 rbytes=20480 wbytes=2097152\n")
         p = self.collect()["process"]
-        self.assertEqual(p["top_read"], "servizio qbittorrent-nox 2.0 KB/s")
-        self.assertEqual(p["top_write"], "servizio qbittorrent-nox 204.8 KB/s")
+        self.assertEqual(p["top_read"], "service qbittorrent-nox 2.0 KB/s")
+        self.assertEqual(p["top_write"], "service qbittorrent-nox 204.8 KB/s")
         (unit / "io.stat").unlink()
         self.now += 10
         p = self.collect()["process"]
-        self.assertTrue(p["top_read"].startswith("N/D"), p["top_read"])
+        self.assertTrue(p["top_read"].startswith("N/A"), p["top_read"])
 
-    def test_scoperta_systemd_filtri_e_critici(self):
+    def test_systemd_discovery_filters_and_critical(self):
         def unit(name, active, sub, kind="simple"):
             return f"Id={name}\nActiveState={active}\nSubState={sub}\nType={kind}"
 
@@ -165,7 +165,7 @@ class OpsTest(unittest.TestCase):
         self.assertNotIn("missing.service", repr(self.calls))
         self.assertNotIn("--version", repr(self.calls))
 
-    def test_delta_systemd_e_reset_contatori(self):
+    def test_systemd_delta_and_counter_reset(self):
         def sample(restarts, cpu):
             self.output["units"] = ("Id=db.service\nActiveState=active\nSubState=running\n"
                                     f"NRestarts={restarts}\nCPUUsageNSec={cpu}")
@@ -192,8 +192,8 @@ class OpsTest(unittest.TestCase):
         row.update(SYSLOG_IDENTIFIER=ident, _PID=str(pid))
         return json.dumps(row)
 
-    def test_accessi_falliti_contati_per_tentativo_e_per_finestra(self):
-        # Righe reali di OpenSSH 9/10 su Debian: 2 tentativi = 8 righe.
+    def test_failed_logins_counted_per_attempt_and_window(self):
+        # Real OpenSSH 9/10 lines on Debian: 2 attempts = 8 lines.
         rows = [
             self.sshd(1, "pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.9  user=root", priority=5),
             self.sshd(2, "Failed password for root from 192.0.2.9 port 55224 ssh2"),
@@ -207,16 +207,16 @@ class OpsTest(unittest.TestCase):
         self.output["journalctl"] = "\n".join(rows)
         a = self.collect()["access"]
         self.assertEqual((a["ok"], a["recent"], a["hour"], a["day"]), (1, 2, 2, 2))
-        self.assertIn("utente admin da 192.0.2.7 · SSH", a["last"])
+        self.assertIn("user admin from 192.0.2.7 · SSH", a["last"])
         self.assertIn("192.0.2.9 (SSH) ×1: root", a["top"])
-        # Ciclo seguente: la seconda password sbagliata nella stessa connessione conta, la riga PAM duplicata no.
+        # Next cycle: the second wrong password in the same connection counts, the duplicate PAM line does not.
         self.now += 60
         self.output["journalctl"] = "\n".join([rows[-1],
             self.sshd(9, "pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=192.0.2.9  user=root", priority=5),
             self.sshd(10, "Failed password for root from 192.0.2.9 port 55224 ssh2")])
         a = self.collect()["access"]
         self.assertEqual((a["recent"], a["day"]), (3, 3))
-        # Scanner senza password, Proxmox web, console, su e sudo (3 password sbagliate).
+        # Scanner without password, Proxmox web, console, su and sudo (3 wrong passwords).
         self.now += 60
         self.output["journalctl"] = "\n".join([
             self.sshd(10, "Failed password for root from 192.0.2.9 port 55224 ssh2"),
@@ -232,11 +232,11 @@ class OpsTest(unittest.TestCase):
         ])
         a = self.collect()["access"]
         self.assertEqual(a["recent"], 3 + 1 + 1 + 1 + 1 + 3)
-        self.assertIn("203.0.113.20 (web Proxmox) ×1: root@pam", a["top"])
+        self.assertIn("203.0.113.20 (Proxmox web) ×1: root@pam", a["top"])
         self.assertIn("192.0.2.9 (SSH) ×2: root", a["top"])
-        self.assertIn("locale (sudo) ×3: alice", a["top"])
-        self.assertIn("locale (su) ×1: alice>root", a["top"])
-        # Le finestre scorrono: dopo 10 minuti i 5 minuti sono vuoti, l'ora e il giorno no.
+        self.assertIn("local (sudo) ×3: alice", a["top"])
+        self.assertIn("local (su) ×1: alice>root", a["top"])
+        # The windows roll: after 10 minutes the 5-minute one is empty, the hour and the day are not.
         self.now += 600
         self.output["journalctl"] = self.sshd(19, "Accepted publickey for root from 192.0.2.2 port 1 ssh2", pid=904)
         a = self.collect()["access"]
@@ -247,27 +247,27 @@ class OpsTest(unittest.TestCase):
         self.now += 86400
         a = self.collect()["access"]
         self.assertEqual(a["day"], 0)
-        self.assertEqual(a["last"], "nessun tentativo fallito nelle ultime 24 ore")
+        self.assertEqual(a["last"], "no failed attempts in the last 24 hours")
 
-    def test_accessi_falliti_scanner_raggruppato_per_origine(self):
+    def test_failed_logins_scanner_grouped_by_source(self):
         self.output["journalctl"] = "\n".join(
             self.sshd(n, f"Invalid user u{n} from 203.0.113.5 port {4000 + n}", pid=6000 + n) for n in range(1, 8))
         a = self.collect()["access"]
         self.assertEqual(a["recent"], 7)
-        self.assertEqual(a["top"], "203.0.113.5 (SSH) ×7: u7, u6, u5 e altri 4")
+        self.assertEqual(a["top"], "203.0.113.5 (SSH) ×7: u7, u6, u5 and 4 more")
 
-    def test_accessi_falliti_senza_dettagli_e_senza_journal(self):
-        self.output["journalctl"] = self.sshd(1, "Failed password for utente from 198.51.100.3 port 1 ssh2")
+    def test_failed_logins_without_details_and_without_journal(self):
+        self.output["journalctl"] = self.sshd(1, "Failed password for bob from 198.51.100.3 port 1 ssh2")
         a = self.collect(journal_messages=False)["access"]
         self.assertEqual(a["day"], 1)
-        self.assertNotIn("utente", repr(a) + (self.root / "ops.json").read_text())
+        self.assertNotIn("bob", repr(a) + (self.root / "ops.json").read_text())
         self.assertNotIn("top", a)
         self.output["journalctl"] = subprocess.TimeoutExpired("journalctl", 4)
         self.assertEqual(self.collect()["access"]["ok"], 0)
 
-    def test_journal_posizione_riservatezza_e_ciclo_vuoto(self):
+    def test_journal_position_privacy_and_empty_cycle(self):
         old = self.entry(1, "Out of memory", age=180)
-        event = self.entry(2, "Failed password for utente from 198.51.100.3", 3)
+        event = self.entry(2, "Failed password for bob from 198.51.100.3", 3)
         info = self.entry(3, "Semplice avviso")
         self.output["journalctl"] = "\n".join([old, event, info])
         data = self.collect(journal_messages=False)["journal"]
@@ -275,8 +275,8 @@ class OpsTest(unittest.TestCase):
         self.assertEqual(data["total"], 2)
         self.assertEqual(data["auth"], 1)
         self.assertEqual(data["oom"], 0)
-        self.assertEqual(data["lines"], "14/11 22:15:00 · Accesso")
-        self.assertNotIn("utente", repr(data) + (self.root / "ops.json").read_text())
+        self.assertEqual(data["lines"], "11-14 22:15:00 · Login")
+        self.assertNotIn("bob", repr(data) + (self.root / "ops.json").read_text())
         self.assertNotIn("password", repr(data))
         self.output["journalctl"] = info
         self.now += 60
@@ -290,12 +290,12 @@ class OpsTest(unittest.TestCase):
         self.assertTrue(any(s.startswith("--lines=") for s in args))
         self.assertNotIn("--all", args)
 
-    def test_categorie_criticita_ed_estratti_consentiti(self):
+    def test_categories_severity_and_allowed_excerpts(self):
         rows = [self.entry(1, "Out of memory: Killed process 123", 2, "kernel"),
                 self.entry(2, "anomalia", 4, "kernel"),
                 self.entry(3, "Buffer I/O error on dev sda", 3, "kernel"),
                 self.entry(4, "authentication failure; user=alice secret=123"),
-                self.entry(5, "Failed to start servizio.service"),
+                self.entry(5, "Failed to start myunit.service"),
                 self.entry(6, "Link is Down password:xyz"),
                 self.entry(7, "segfault at 0 ip xyz"),
                 self.entry(8, "mce: [Hardware Error]: XYZ"),
@@ -309,23 +309,23 @@ class OpsTest(unittest.TestCase):
         self.assertEqual(j["total"], 11)
         self.assertIn("hardware", j["summary"])
         self.assertEqual(len(j["lines"].splitlines()), 10)
-        self.assertIn("Avviso kernel", j["lines"])
-        self.assertIn("Critico", j["lines"])
-        for private in ("xyz", "alice", "123", "secret", "password", "servizio.service", "sda"):
+        self.assertIn("Kernel warning", j["lines"])
+        self.assertIn("Critical", j["lines"])
+        for private in ("xyz", "alice", "123", "secret", "password", "myunit.service", "sda"):
             self.assertNotIn(private, repr(j).lower())
 
-    def test_errori_generici_dei_servizi(self):
+    def test_generic_service_errors(self):
         self.output["journalctl"] = "\n".join([
             self.entry(1, "pvestatd: storage 'nas' is not online", 3),
             self.entry(2, "info qualsiasi", 6),
             self.entry(3, "avviso applicazione", 4)])
         j = self.collect()["journal"]
         self.assertEqual(j["error"], 1)
-        self.assertIn("Errore · pvestatd: storage 'nas' is not online", j["lines"])
+        self.assertIn("Error · pvestatd: storage 'nas' is not online", j["lines"])
         self.assertNotIn("avviso applicazione", j["lines"])
-        self.assertIn("errore 1", j["summary"])
+        self.assertIn("error 1", j["summary"])
 
-    def test_messaggi_leggibili_senza_segreti(self):
+    def test_readable_messages_without_secrets(self):
         secret = "A" * 40
         pw, tk = "pass" + "word", "tok" + "en"
         self.output["journalctl"] = self.entry(
@@ -337,8 +337,8 @@ class OpsTest(unittest.TestCase):
         self.assertNotIn("hun" + "ter2", lines)
         self.assertNotIn(secret, lines)
 
-    def test_journal_limiti_dati_inattesi_e_duplicati(self):
-        rows = ["non JSON", "[]", json.dumps({"__CURSOR": "a", "PRIORITY": "2",
+    def test_journal_limits_unexpected_data_and_duplicates(self):
+        rows = ["not JSON", "[]", json.dumps({"__CURSOR": "a", "PRIORITY": "2",
                     "__REALTIME_TIMESTAMP": "9" * 25})]
         event = self.entry(1, "segfault " + "secret" * 1000, 3)
         rows += [event, event] + [self.entry(i, "Out of memory") for i in range(2, 602)]
@@ -348,12 +348,14 @@ class OpsTest(unittest.TestCase):
         self.assertEqual(journal["crash"], 1)
         self.assertEqual(journal["oom"], 499)
         self.assertEqual(len(journal["lines"].splitlines()), 20)
-        self.assertNotIn("memory", journal["lines"])
-        self.assertIn("limite", journal["summary"])
+        # Messages off: only time and category, never the message text.
+        self.assertTrue(all(line.count(" · ") == 1 for line in journal["lines"].splitlines()))
+        self.assertNotIn("secret", journal["lines"])
+        self.assertIn("limit", journal["summary"])
         self.assertLessEqual(len(journal["lines"].encode()), 2048)
         self.assertEqual(json.loads((self.root / "ops.json").read_text())["cursor"], "s=abcd;i=500")
 
-    def test_timeout_e_stato_non_scrivibile_non_ripubblicano_eventi(self):
+    def test_timeout_and_unwritable_state_do_not_republish_events(self):
         self.pid(9)
         self.output["units"] = subprocess.TimeoutExpired("systemctl", 4)
         self.output["journalctl"] = self.entry(1, "Failed password")
@@ -373,9 +375,9 @@ class OpsTest(unittest.TestCase):
         self.assertEqual(set(x.name for x in self.root.iterdir()), {"proc", "ops.json"})
         self.assertEqual(self.collect()["journal"]["auth"], 1)
 
-    def test_syslog_facoltativo_rotazione_riga_parziale_e_ritorno_al_journal(self):
+    def test_optional_syslog_rotation_partial_line_and_back_to_journal(self):
         log = self.root / "syslog"
-        log.write_text("vecchio evento segfault\n")
+        log.write_text("old segfault event\n")
         with patch.object(ops, "_LOGS", [log]):
             self.assertEqual(self.collect()["journal"]["ok"], 0)
             self.assertEqual(self.collect(syslog_fallback=True)["journal"]["total"], 0)
@@ -384,7 +386,7 @@ class OpsTest(unittest.TestCase):
                 f.write("Out of memory")
             journal = self.collect(syslog_fallback=True)["journal"]
             self.assertIn("syslog", journal["summary"])
-            self.assertTrue(journal["lines"].startswith("14/11 22:14:00 · Accesso · "))
+            self.assertTrue(journal["lines"].startswith("11-14 22:14:00 · Login · "))
             self.assertEqual(journal["total"], 1)
             with log.open("a") as f:
                 f.write("\n")
@@ -399,15 +401,15 @@ class OpsTest(unittest.TestCase):
             self.assertEqual(journal["total"], 1)
             self.assertEqual(journal["crash"], 1)
 
-    def test_scoperta_vuota_non_equivale_a_comando_fallito(self):
+    def test_empty_discovery_is_not_a_failed_command(self):
         self.output["manager"] = "SystemState=running\nNFailedUnits=0\n"
         self.output["units"] = ""
         data = self.collect(critical_services=["db.service"])
         self.assertEqual(data["systemd"]["down"], 1)
-        self.output["units"] = "risposta non interpretabile"
+        self.output["units"] = "answer that cannot be parsed"
         self.assertNotIn("down", self.collect(critical_services=["db.service"])["systemd"])
 
-    def test_percorso_stato_non_valido_non_impedisce_le_misure_istantanee(self):
+    def test_invalid_state_path_does_not_block_instant_measurements(self):
         self.pid(42)
         self.output["journalctl"] = self.entry(1, "segfault")
         for path in (None, 42, "\x00", "percorso/relativo"):
@@ -417,7 +419,7 @@ class OpsTest(unittest.TestCase):
                 self.assertEqual(d["journal"]["ok"], 0)
                 self.assertNotIn("lines", d["journal"])
 
-    def test_lo_stato_non_segue_collegamenti_simbolici(self):
+    def test_state_does_not_follow_symlinks(self):
         target = self.root / "altro.json"
         target.write_text(json.dumps({"cursor": "esterno"}))
         state = self.root / "ops.json"
@@ -433,7 +435,7 @@ class Reasons(unittest.TestCase):
     def test_failed_unit_reason(self):
         import ops
 
-        self.assertEqual(ops._why({"Result": "exit-code", "ExecMainStatus": "203"}), "uscito con errore 203")
-        self.assertEqual(ops._why({"Result": "exit-code"}), "comando non riuscito")
-        self.assertEqual(ops._why({"Result": "oom-kill"}), "chiuso per memoria esaurita")
-        self.assertEqual(ops._why({}), "fallito")
+        self.assertEqual(ops._why({"Result": "exit-code", "ExecMainStatus": "203"}), "exited with error 203")
+        self.assertEqual(ops._why({"Result": "exit-code"}), "command failed")
+        self.assertEqual(ops._why({"Result": "oom-kill"}), "killed for running out of memory")
+        self.assertEqual(ops._why({}), "failed")

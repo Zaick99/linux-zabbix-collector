@@ -59,20 +59,20 @@ class Health(unittest.TestCase):
     def test_export_paths(self):
         import collector as c
 
-        etab = "/srv/nas/pve\t192.0.2.0/24(rw,sync)\n/srv/con\\040spazio\t*(ro)\n/srv/nas/pve\t192.0.2.9(rw)\n"
-        self.assertEqual(c.export_paths(etab, ["/altro *(rw)"]), ["/srv/nas/pve", "/srv/con spazio"])
-        conf = '# commento\n"/srv/a b" *(rw)\n/srv/c/ \\\n  192.0.2.1(rw)\n\n'
+        etab = "/srv/nas/pve\t192.0.2.0/24(rw,sync)\n/srv/with\\040space\t*(ro)\n/srv/nas/pve\t192.0.2.9(rw)\n"
+        self.assertEqual(c.export_paths(etab, ["/other *(rw)"]), ["/srv/nas/pve", "/srv/with space"])
+        conf = '# comment\n"/srv/a b" *(rw)\n/srv/c/ \\\n  192.0.2.1(rw)\n\n'
         self.assertEqual(c.export_paths("", [conf]), ["/srv/a b", "/srv/c"])
 
     def test_shares_grouped_by_filesystem(self):
-        """Più cartelle sullo stesso pool: una voce sola. Cartella sparita: ok=0."""
+        """Several folders on the same pool: a single entry. Folder gone: ok=0."""
         import collector as c
         from types import SimpleNamespace as V
         from unittest.mock import patch
 
         files = {
-            "/var/lib/nfs/etab": "/srv/nas/a\t*(rw)\n/srv/nas/b\t*(rw)\n/srv/nas/via\t*(rw)\n/mnt/disk1/t\t*(rw)\n/mnt/remoto\t*(rw)\n/srv/nas/quota\t*(rw)",
-            "/proc/self/mounts": "/dev/sda1 / ext4 rw 0 0\n1:2 /srv/nas fuse.mergerfs rw 0 0\n/dev/sdb1 /mnt/disk1 ext4 rw 0 0\nx:/y /mnt/remoto nfs4 rw 0 0",
+            "/var/lib/nfs/etab": "/srv/nas/a\t*(rw)\n/srv/nas/b\t*(rw)\n/srv/nas/via\t*(rw)\n/mnt/disk1/t\t*(rw)\n/mnt/remote\t*(rw)\n/srv/nas/quota\t*(rw)",
+            "/proc/self/mounts": "/dev/sda1 / ext4 rw 0 0\n1:2 /srv/nas fuse.mergerfs rw 0 0\n/dev/sdb1 /mnt/disk1 ext4 rw 0 0\nx:/y /mnt/remote nfs4 rw 0 0",
         }
 
         def statvfs(path):
@@ -80,7 +80,7 @@ class Health(unittest.TestCase):
                 raise FileNotFoundError(path)
             if path == "/srv/nas/b":
                 raise PermissionError(path)
-            self.assertNotEqual(path, "/mnt/remoto")  # potrebbe bloccarsi
+            self.assertNotEqual(path, "/mnt/remote")  # it could hang
             size = 1000 if path.startswith("/mnt") else 50 if path.endswith("quota") else 2000
             return V(f_blocks=size, f_bfree=size // 10, f_bavail=size // 10, f_frsize=4096)
 
@@ -98,11 +98,11 @@ class Health(unittest.TestCase):
         f = {"cpu": 1, "memory": 1, "fs": 10, "readonly": 0, "role": "nas",
              "shares": [{"id": "/srv/nas", "ok": 1, "pused": 96.0}]}
         r = c.health(f, {}, [])
-        self.assertIn("Spazio condiviso /srv/nas quasi pieno (96%)", [i["text"] for i in r["issues"]])
+        self.assertIn("Shared space /srv/nas almost full (96%)", [i["text"] for i in r["issues"]])
         f["shares"][0]["pused"] = 50.0
         self.assertEqual(c.health(f, {}, [])["score"], 100)
         f["shares"][0].update(ok=0, missing="/srv/nas/a")
-        self.assertIn("Cartella condivisa /srv/nas/a non disponibile", [i["text"] for i in c.health(f, {}, [])["issues"]])
+        self.assertIn("Shared folder /srv/nas/a unavailable", [i["text"] for i in c.health(f, {}, [])["issues"]])
 
     def test_reasons_and_io_pressure(self):
         import collector as c
@@ -113,11 +113,11 @@ class Health(unittest.TestCase):
              "journal": {"ok": 1, "critical": 0, "kernel": 2},
              "process": {"blocked": 0, "zombie": 0}, "network": {"route": 1}}
         h = c.health(f, {}, [])
-        self.assertIn("Risorse 60 (pressione I/O 34%)", h["summary"])
-        self.assertIn("Kernel 60 (2 errori kernel nei log)", h["summary"])
-        self.assertIn("Servizi 100", h["summary"])
+        self.assertIn("Resources 60 (I/O pressure 34%)", h["summary"])
+        self.assertIn("Kernel 60 (2 kernel errors in the logs)", h["summary"])
+        self.assertIn("Services 100", h["summary"])
         self.assertLess(h["score"], 90)
-        self.assertNotIn("Hardware", h["summary"])  # VM: nessun sensore, nessun voto finto
+        self.assertNotIn("Hardware", h["summary"])  # VM: no sensors, no fake score
 
     def test_plain_language_issues(self):
         import collector as c
@@ -126,16 +126,16 @@ class Health(unittest.TestCase):
              "systemd": {"state": "running", "down": 0, "failed": 2},
              "journal": {"ok": 1, "critical": 0}, "process": {"blocked": 0, "zombie": 0}, "network": {"route": 1}}
         issues = c.health(f, {}, [])["issues"]
-        self.assertIn({"level": "crit", "text": "Memoria RAM quasi piena (97%)"}, issues)
+        self.assertIn({"level": "crit", "text": "RAM almost full (97%)"}, issues)
         texts = [i["text"] for i in issues]
-        self.assertIn("2 servizi di sistema non funzionano", texts)
-        self.assertIn("Sistema rallentato: aspetta disco o rete (30% del tempo)", texts)
+        self.assertIn("2 system services are not working", texts)
+        self.assertIn("System slowed down: waiting for disk or network (30% of the time)", texts)
         self.assertEqual(c.health({"memory": 10, "fs": 10}, {}, ["cpu"])["issues"],
-                         [{"level": "info", "text": "Primo minuto di raccolta: dati in arrivo"}])
-        self.assertEqual(c.plain("qualcosa di nuovo"), "Qualcosa di nuovo")
+                         [{"level": "info", "text": "First minute of collection: data on the way"}])
+        self.assertEqual(c.plain("something new"), "Something new")
         attack = c.health({"memory": 10, "fs": 10, "access": {"ok": 1, "hour": 42}}, {}, [])
-        self.assertIn({"level": "warn", "text": "Qualcuno prova a entrare: 42 accessi falliti nell'ultima ora"}, attack["issues"])
-        self.assertIn("Sicurezza 60", attack["summary"])
+        self.assertIn({"level": "warn", "text": "Someone is trying to get in: 42 failed logins in the last hour"}, attack["issues"])
+        self.assertIn("Security 60", attack["summary"])
         calm = c.health({"memory": 10, "fs": 10, "access": {"ok": 1, "hour": 3}}, {}, [])
         self.assertEqual(calm["issues"], [])
 
@@ -160,14 +160,14 @@ class Health(unittest.TestCase):
                                    "write": 200000, "timeouts": 1, "read_ms": 20.0, "write_ms": 20.0})
         self.assertEqual(c.nfs({}, b, 60), [{"id": "/mnt/dl", "server": "nas:/volume1/dl"}])
         f = {"fs": 10, "nfs": rows}
-        self.assertIn("timeout verso il server", c.health(f, {}, [])["summary"])
+        self.assertIn("timeouts to the server", c.health(f, {}, [])["summary"])
 
     def test_environment_vm(self):
         import collector as c
 
         text = c.environment({"inventory": {"virt": "kvm"}}, {})
         self.assertTrue(text.startswith("VM KVM"))
-        self.assertIn("temperatura CPU", text)
+        self.assertIn("CPU temperature", text)
         self.assertIn("SMART", text)
         self.assertIn("Proxmox", text)
         self.assertTrue(c.environment({"inventory": {"virt": "lxc"}}, {}).startswith("Container LXC"))

@@ -1,10 +1,10 @@
-# Processi, servizi e journal: raccolta locale
+# Processes, services and journal: local collection
 
-`agent/ops.py` espone `collect(config)`. Il collettore `fast` gli passa l'intero oggetto JSON di `/etc/zaick-linux/config.json` ogni 60 secondi. Richiede Linux e Python ≥ 3.9, senza pacchetti Python aggiuntivi. Non avvia o modifica servizi, non usa `sudo` e non esegue comandi indicati nella configurazione.
+`agent/ops.py` exposes `collect(config)`. The `fast` collector passes it the whole JSON object of `/etc/zaick-linux/config.json` every 60 seconds. It needs Linux and Python ≥ 3.9, with no extra Python packages. It does not start or change services, does not use `sudo` and does not run commands given in the configuration.
 
-## Configurazione
+## Configuration
 
-Esempio da integrare nel file esistente:
+Example to merge into the existing file:
 
 ```json
 {
@@ -17,59 +17,59 @@ Esempio da integrare nel file esistente:
 }
 ```
 
-- **Sostituire i nomi di esempio** con gli `Id` reali dei demoni che devono restare in esecuzione. Per controllare l'ID canonico: `systemctl show --property=Id nginx.service`. Niente alias, glob o unità a esecuzione singola. L'elenco predefinito è vuoto: nessun servizio è obbligatorio per impostazione predefinita.
-- Eseguire come `zabbix`. La directory di stato deve già esistere, essere privata, scrivibile e indicata da un percorso assoluto. Usare una sola istanza per directory. Per prove isolate specificare `ops.state_dir`, senza toccare lo stato di produzione.
-- La lettura del journal di sistema è facoltativa. Il gruppo `systemd-journal`, se previsto dalla distribuzione, dà un accesso ampio ai log: valutarne l'impatto prima di concederlo. Il modulo non cambia permessi o gruppi. Senza accesso, `journal.ok=0` salvo disponibilità del ripiego esplicitamente abilitato.
+- **Replace the example names** with the real `Id`s of the daemons that must stay running. To check the canonical ID: `systemctl show --property=Id nginx.service`. No aliases, globs or one-shot units. The default list is empty: no service is required by default.
+- Run as `zabbix`. The state directory must already exist, be private, be writable and be given as an absolute path. Use a single instance per directory. For isolated tests set `ops.state_dir`, without touching the production state.
+- Reading the system journal is optional. The `systemd-journal` group, where the distribution has it, gives broad access to the logs: weigh the impact before granting it. The module does not change permissions or groups. Without access, `journal.ok=0`, unless the explicitly enabled fallback is available.
 
-## Come interpretare il risultato
+## How to read the result
 
-Le misure non disponibili sono **omesse**, non impostate a zero. Il modulo esegue due interrogazioni di `systemctl show` e una di `journalctl`, con timeout di 4 s ciascuna e senza shell. Se una fonte fallisce, le altre restano utilizzabili.
+Measurements that are not available are **left out**, not set to zero. The module runs two `systemctl show` queries and one `journalctl` query, with a 4 s timeout each and no shell. If one source fails, the others stay usable.
 
-### `services` e `systemd`
+### `services` and `systemd`
 
-La scoperta considera i servizi caricati, le unità `.mount` e `.timer` fallite e i servizi obbligatori. Esclude gli `.scope` e, salvo guasti o richiesta esplicita, i servizi inattivi, `oneshot` o già terminati (`exited`). Gli `id` per la scoperta Zabbix includono il suffisso, sono lunghi al massimo 255 caratteri e ammettono solo lettere ASCII, cifre e `_@:.+-`. I nomi con escape, spazi o altri caratteri vengono ignorati, non riscritti.
+Discovery covers the loaded services, the failed `.mount` and `.timer` units and the required services. It leaves out `.scope` units and, unless they failed or were asked for explicitly, services that are inactive, `oneshot` or already finished (`exited`). The `id`s for Zabbix discovery include the suffix, are at most 255 characters long and allow only ASCII letters, digits and `_@:.+-`. Names with escapes, spaces or other characters are ignored, not rewritten.
 
-| Campo per unità | Significato |
+| Field per unit | Meaning |
 | --- | --- |
-| `active`, `sub`, `enabled` | `ActiveState`, `SubState` e `UnitFileState` testuali. `enabled` non indica che il demone sia in esecuzione. |
-| `critical`, `down` | `critical=1` se il servizio è obbligatorio. `down=1` solo se è obbligatorio e non in esecuzione; un normale reload non è un fermo. Se manca dopo una scoperta riuscita, compare con `active=not-found`. Un errore del comando non simula un fermo. |
-| `failed`, `stuck` | `failed=1` nello stato `failed`; `stuck=1` durante `activating` o `deactivating`. Una singola transizione non prova un blocco: valutare la persistenza su più campioni. |
-| `ram`, `cpu`, `restarts` | `MemoryCurrent` in byte, percentuale media ricavata da `CPUUsageNSec` e contatore `NRestarts` dei riavvii automatici. Dipendono dalla contabilizzazione disponibile. |
+| `active`, `sub`, `enabled` | `ActiveState`, `SubState` and `UnitFileState` as text. `enabled` does not mean the daemon is running. |
+| `critical`, `down` | `critical=1` if the service is required. `down=1` only if it is required and not running; a normal reload is not a stop. If it is missing after a successful discovery, it shows up with `active=not-found`. A command error does not pretend to be a stop. |
+| `failed`, `stuck` | `failed=1` in the `failed` state; `stuck=1` while `activating` or `deactivating`. A single transition does not prove it is stuck: look at whether it persists over several samples. |
+| `ram`, `cpu`, `restarts` | `MemoryCurrent` in bytes, average percentage derived from `CPUUsageNSec`, and the `NRestarts` counter of automatic restarts. They depend on the accounting available. |
 
-`systemd.state` è lo stato del gestore; `failed` è `NFailedUnits` (anche unità non scoperte) o, se non disponibile, il numero di guasti visibili. `down` conta gli obbligatori non in esecuzione. **`systemd.restarts` è la somma degli incrementi** rispetto al ciclo precedente, non il totale storico. Sono esclusi contatori azzerati, unità nuove e contatori non confrontabili. Se mancano tutti i confronti, la chiave è assente.
+`systemd.state` is the manager's state; `failed` is `NFailedUnits` (including units not discovered) or, if that is not available, the number of visible failures. `down` counts the required services that are not running. **`systemd.restarts` is the sum of the increments** since the previous cycle, not the historical total. Counters that were reset, new units and counters that cannot be compared are left out. If no comparison is possible, the key is missing.
 
 ### `process`
 
-Il modulo legge `/proc/<pid>/stat` e, se consentito, `/proc/<pid>/io`. `total` conta i processi visibili, `threads` somma i thread. Gli stati sono `running` (R), `blocked` (D), `sleeping` (S/I), `stopped` (T/t) e `zombie` (Z). Processi brevi, permessi, `hidepid` e namespace possono limitare la visibilità.
+The module reads `/proc/<pid>/stat` and, where allowed, `/proc/<pid>/io`. `total` counts the visible processes, `threads` adds up the threads. The states are `running` (R), `blocked` (D), `sleeping` (S/I), `stopped` (T/t) and `zombie` (Z). Short-lived processes, permissions, `hidepid` and namespaces can limit what is visible.
 
-Le classifiche multiriga riportano al massimo dieci voci, nel formato `comm (PID) valore`. Il nome è ripulito e limitato; può essere troncato o scelto dal processo. Non vengono letti argomenti o variabili d'ambiente.
+The multi-line rankings show at most ten entries, in the `comm (PID) value` format. The name is cleaned up and limited; it can be truncated or chosen by the process. Arguments and environment variables are never read.
 
-- `top_ram`: RSS in byte; `top_threads`: numero di thread.
-- `top_cpu`: incremento del tempo utente e kernel diviso per il tempo monotono trascorso. Anche per i servizi, 100% equivale a un core; sono possibili valori superiori.
-- `top_read`, `top_write`: byte/s letti e scritti su disco. Come `zabbix` `/proc/PID/io` degli altri utenti non è leggibile: in quel caso si usano i contatori `io.stat` dei servizi systemd (cgroup v2, richiede `DefaultIOAccounting=yes`); se mancano anche quelli il campo dice N/D invece di mostrare zero. L'I/O verso NFS non è I/O su disco locale: vedi le metriche NFS.
+- `top_ram`: RSS in bytes; `top_threads`: number of threads.
+- `top_cpu`: increase in user and kernel time divided by the monotonic time elapsed. For services too, 100% equals one core; higher values are possible.
+- `top_read`, `top_write`: bytes/s read from and written to disk. As `zabbix`, other users' `/proc/PID/io` is not readable: in that case the `io.stat` counters of the systemd services are used (cgroup v2, needs `DefaultIOAccounting=yes`); if those are missing too, the field says N/A instead of showing zero. I/O to NFS is not local disk I/O: see the NFS metrics.
 
-I delta richiedono due letture valide nello stesso avvio. Per i processi devono coincidere PID e istante d'avvio del processo. Un riavvio, il riuso del PID o la diminuzione di un contatore non generano picchi artificiali.
+Deltas need two valid readings in the same boot. For processes, both the PID and the process start time must match. A reboot, PID reuse or a counter going down do not create artificial spikes.
 
-### `journal`: privacy e limiti
+### `journal`: privacy and limits
 
-`ok=1` indica una fonte leggibile e uno stato salvato. `total` conta tutti i nuovi record validi del ciclo, non solo quelli selezionati. `critical` conta le priorità 0–2 e può sovrapporsi a una categoria. Le categorie sono mutuamente esclusive, in ordine di precedenza: `oom`, `hardware`, `storage`, `auth`, `crash`, `service`, `network`, `kernel`. Anche gli avvisi del kernel con priorità 0–4 non classificati altrove rientrano in `kernel`. Il riconoscimento si basa su espressioni note, prevalentemente inglesi: messaggi localizzati, binari, troncati o insoliti possono sfuggire, e sono possibili falsi positivi.
+`ok=1` means a readable source and a saved state. `total` counts all the new valid records of the cycle, not just the selected ones. `critical` counts priorities 0–2 and can overlap with a category. The categories are mutually exclusive, in order of precedence: `oom`, `hardware`, `storage`, `auth`, `crash`, `service`, `network`, `kernel`. Kernel warnings with priority 0–4 that are not classified elsewhere also go into `kernel`. Recognition is based on known expressions, mostly in English: localized, binary, truncated or unusual messages can slip through, and false positives are possible.
 
-- `summary` riepiloga il ciclo. `lines` **manca se non ci sono nuovi eventi selezionati**. Altrimenti riporta al massimo gli ultimi 20, con ora UTC e categoria, ad esempio `2023-11-14T22:15:00Z [auth]`.
-- La classificazione analizza localmente al massimo 4096 caratteri di ogni messaggio. Con `journal_messages: true` (predefinito) il registro mostra ora, categoria e testo del messaggio ripulito: caratteri di controllo rimossi, valori dopo `password`, `token`, `secret`, `key` e simili sostituiti da `***`, sequenze lunghe tipo chiave eliminate, massimo 180 caratteri. Il testo può contenere nomi utente, unità e indirizzi IP: limita l'accesso alla dashboard. Con `false` restano solo ora e categoria. Oltre agli schemi noti (OOM, disco, accessi, crash, servizi, rete, kernel) vengono riportati tutti i messaggi di priorità *err* o superiore come «Errore».
-- Al primo ciclo si considerano gli ultimi 60 s fra gli ultimi 500 record. Poi si riparte dal cursore incluso, si scarta la voce già vista e si elaborano al massimo 500 nuovi record per ciclo. Anche le voci non selezionate fanno avanzare il cursore. Un flusso superiore al limite crea arretrato; la rotazione può eliminare eventi non ancora letti. Un journal vuoto senza alcun cursore leggibile è segnalato come non disponibile.
-- Se `syslog_fallback: true` e il journal non è disponibile, si usa il primo file regolare leggibile tra `/var/log/syslog` e `/var/log/messages`, senza seguire link simbolici. Al primo accesso si parte dalla fine. Poi si leggono al massimo 256 KiB e 500 righe per ciclo. Si rilevano cambi di inode e troncamenti visibili. Il timestamp ISO con fuso, se presente, viene convertito in UTC; altrimenti si usa l'ora di raccolta. `critical` è omesso perché il formato testuale non garantisce la priorità. Righe eccezionalmente lunghe, rotazioni e cambi di fonte possono causare perdite o duplicazioni.
+- `summary` sums up the cycle. `lines` **is missing when there are no new selected events**. Otherwise it shows at most the last 20, with local time and category, for example `11-14 22:15:00 · Login`.
+- Classification looks locally at no more than 4096 characters of each message. With `journal_messages: true` (the default) the log shows time, category and the cleaned-up message text: control characters removed, values after `password`, `token`, `secret`, `key` and the like replaced with `***`, long key-like sequences removed, at most 180 characters. The text can contain user names, units and IP addresses: restrict access to the dashboard. With `false` only time and category remain. Besides the known patterns (OOM, disk, logins, crashes, services, network, kernel), every message with priority *err* or higher is reported as "Error".
+- On the first cycle, the last 60 s among the last 500 records are considered. After that it starts again from the cursor (inclusive), drops the entry already seen and handles at most 500 new records per cycle. Entries that are not selected move the cursor forward too. A flow above the limit builds up a backlog; rotation can remove events that were not read yet. An empty journal with no readable cursor is reported as not available.
+- If `syslog_fallback: true` and the journal is not available, the first readable regular file among `/var/log/syslog` and `/var/log/messages` is used, without following symlinks. On first access it starts from the end. After that it reads at most 256 KiB and 500 lines per cycle. Inode changes and visible truncations are detected. An ISO timestamp with a time zone, if present, is converted; otherwise the collection time is used. `critical` is left out because the text format does not guarantee the priority. Exceptionally long lines, rotations and source changes can cause losses or duplicates.
 
-## Stato e verifica
+## State and checks
 
-`ops.json` viene sostituito atomicamente con permessi `0600`. Contiene solo i riferimenti per il campionamento, gli identificatori con i contatori e il cursore o la posizione di lettura. Non contiene messaggi di log, nomi `comm` o righe di comando. Se lo stato manca o è illeggibile si riparte come al primo campione, con possibile ripetizione di eventi recenti. Se non è possibile salvarlo, il modulo non pubblica eventi e restituisce `journal.ok=0` con la causa in `summary`.
+`ops.json` is replaced atomically with `0600` permissions. It only holds the sampling references, the identifiers with their counters and the read cursor or position. It holds no log messages, `comm` names or command lines. If the state is missing or unreadable, it starts again as on the first sample, possibly repeating recent events. If it cannot be saved, the module does not publish events and returns `journal.ok=0` with the reason in `summary`.
 
-Dalla radice del progetto, per le prove offline con dati sintetici e directory temporanee:
+From the project root, for the offline tests with synthetic data and temporary directories:
 
 ```sh
 python3 -B -m unittest discover -s tests -p test_ops.py -v
 ```
 
-Per verificare le autorizzazioni reali senza modificare lo stato del timer, eseguire come utente del collettore, dalla radice del progetto:
+To check the real permissions without changing the timer's state, run as the collector user, from the project root:
 
 ```sh
 python3 -B -c 'from agent.ops import collect
@@ -80,16 +80,16 @@ with TemporaryDirectory() as d:
         print(x["systemd"], x["process"].get("total"), x["journal"]["ok"], x["journal"]["summary"])'
 ```
 
-## Accessi falliti
+## Failed logins
 
-Il collector conta i **tentativi** di accesso falliti, non le righe di log: un tentativo SSH scrive 2–3 righe
-(`Failed password`, `pam_unix(...): authentication failure`, `Invalid user`) che vengono raggruppate per processo.
-Sono riconosciuti SSH, console (`FAILED LOGIN`), `su`, `sudo` (`N incorrect password attempts`) e l'interfaccia web di Proxmox (`pvedaemon`).
+The collector counts failed login **attempts**, not log lines: one SSH attempt writes 2–3 lines
+(`Failed password`, `pam_unix(...): authentication failure`, `Invalid user`) that are grouped by process.
+SSH, console (`FAILED LOGIN`), `su`, `sudo` (`N incorrect password attempts`) and the Proxmox web interface (`pvedaemon`) are recognized.
 
-I conteggi sono finestre mobili salvate in `ops.json` (minuto per minuto, 24 ore): `access.recent` (5 minuti), `access.hour`, `access.day`.
-Così il valore non torna a 0 al ciclo seguente e non si perde se Zabbix salta una lettura. Con `journal_messages=true`
-si vedono anche l'ultimo tentativo e le origini principali (utente, indirizzo, servizio); con `false` restano solo i numeri.
+The counts are rolling windows saved in `ops.json` (minute by minute, 24 hours): `access.recent` (5 minutes), `access.hour`, `access.day`.
+This way the value does not drop back to 0 on the next cycle and is not lost if Zabbix skips a reading. With `journal_messages=true`
+you also see the last attempt and the main sources (user, address, service); with `false` only the numbers remain.
 
-L'allarme «Sicurezza: accessi falliti ripetuti» scatta quando i tentativi in 5 minuti raggiungono `{$ZAICK.AUTH.MAX}`
-(Enterprise 8, Homelab 25) e si chiude dopo un'ora sotto soglia. Nell'indice di salute, 10 o più tentativi nell'ultima ora
-abbassano Sicurezza a 60 (100 o più: 30).
+The "Security: repeated failed logins" alert fires when the attempts in 5 minutes reach `{$ZAICK.AUTH.MAX}`
+(Enterprise 8, Homelab 25) and closes after an hour below the threshold. In the health index, 10 or more attempts in the last hour
+bring Security down to 60 (100 or more: 30).
